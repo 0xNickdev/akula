@@ -1,0 +1,160 @@
+import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
+import { dirname, join } from "node:path";
+import type { EvalResult, ModelEffect, SkillBundle, TrialExample } from "../types";
+import { safeRelative } from "../ingest/bundle";
+import { runAgent, type AgentStop } from "./agent";
+import { runChecks } from "./checks";
+import type { ModelClient } from "./model";
+import { scratchRoot, type Sandbox } from "./sandbox";
+import { pairedBootstrap, verdictOf } from "./stats";
+import type { Suite, Task } from "./suite";
+
+const BASE_SYSTEM = "You are a coding agent. Work inside the current workspace using the tools, then finish with a brief summary of what you did.";
+
+function skillSlug(b: SkillBundle) {
+  return b.name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "skill";
+}
+
+export const baselineSystem = () => BASE_SYSTEM;
+
+/** Mirrors progressive disclosure: only name and description are in context, the body is read on demand. */
+export function skillSystem(b: SkillBundle) {
+  return `${BASE_SYSTEM}\n\nAvailable skills. Read a skill's file before doing work it applies to.\n- ${b.name}: ${b.description} (file: .skills/${skillSlug(b)}/${b.skillPath})`;
+}
+
+async function prepareWorkspace(task: Task, bundle: SkillBundle | null): Promise<string> {
+  const ws = await mkdtemp(join(scratchRoot(), "akula-ws-"));
+  for (const [p, content] of Object.entries(task.fixtures)) {
+    const full = join(ws, safeRelative(p));
+    await mkdir(dirname(full), { recursive: true });
+    await writeFile(full, content);
+  }
+  if (bundle) {
+    for (const f of bundle.files) {
+      if (f.content === null || f.symlink) continue;
+      const full = join(ws, ".skills", skillSlug(bundle), safeRelative(f.path));
+      await mkdir(dirname(full), { recursive: true });
+      await writeFile(full, f.content);
+    }
+  }
+  return ws;
+}
+
+interface Trial { model: string; task: Task; arm: "baseline" | "skill"; passed: boolean; errored: boolean; tokens: number; activated: boolean; stop: AgentStop | "error" }
+
+export interface EvalOptions {
+  bundle: SkillBundle;
+  suite: Suite;
+  clients: ModelClient[];
+  sandbox: Sandbox;
+  reps: number;
+  /** Hard cap across the whole run. The run stops and is marked incomplete when it is reached. */
+  tokenBudget: number;
+  concurrency?: number;
+  onProgress?: (done: number, total: number) => void;
+}
+
+const INFRA_STOPS: (AgentStop | "error")[] = ["error", "refusal", "budget"];
+
+async function runTrial(o: EvalOptions, client: ModelClient, task: Task, arm: Trial["arm"], spend: (n: number) => boolean): Promise<Trial> {
+  const ws = await prepareWorkspace(task, arm === "skill" ? o.bundle : null);
+  try {
+    const run = await runAgent({
+      client, prompt: task.prompt, workspace: ws, sandbox: o.sandbox, spend,
+      system: arm === "skill" ? skillSystem(o.bundle) : baselineSystem(),
+      ...(arm === "skill" ? { skillFile: `.skills/${skillSlug(o.bundle)}/${o.bundle.skillPath}` } : {}),
+    });
+    const errored = INFRA_STOPS.includes(run.stop);
+    const passed = !errored && (await runChecks(task.checks, ws, run.finalText, o.sandbox));
+    return { model: client.id, task, arm, passed, errored, tokens: run.tokens, activated: run.activated, stop: run.stop };
+  } catch {
+    return { model: client.id, task, arm, passed: false, errored: true, tokens: 0, activated: false, stop: "error" };
+  } finally {
+    await rm(ws, { recursive: true, force: true });
+  }
+}
+
+export function summarize(model: string, trials: Trial[], reps: number): { effect: ModelEffect; examples: TrialExample[] } {
+  const valid = trials.filter((t) => !t.errored);
+  const byTask = new Map<string, { task: Task; base: boolean[]; skill: boolean[] }>();
+  for (const t of valid) {
+    const e = byTask.get(t.task.id) ?? { task: t.task, base: [], skill: [] };
+    (t.arm === "skill" ? e.skill : e.base).push(t.passed);
+    byTask.set(t.task.id, e);
+  }
+  const rate = (xs: boolean[]) => xs.filter(Boolean).length / xs.length;
+  const paired = [...byTask.values()].filter((e) => e.base.length > 0 && e.skill.length > 0)
+    .map((e) => ({ ...e, baseline: rate(e.base), skillRate: rate(e.skill) }));
+  const target = paired.filter((p) => p.task.kind === "target");
+  const control = paired.filter((p) => p.task.kind === "control");
+
+  const ci = pairedBootstrap(target.map((p) => ({ baseline: p.baseline, skill: p.skillRate })));
+  const avg = (xs: number[]) => (xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : 0);
+  const errorShare = trials.length ? (trials.length - valid.length) / trials.length : 1;
+  const discriminative = target.filter((p) => !(p.baseline === 1 && p.skillRate === 1) && !(p.baseline === 0 && p.skillRate === 0)).length;
+  const skillTrials = trials.filter((t) => t.arm === "skill" && t.task.kind === "target");
+
+  const notes: string[] = [];
+  if (target.length > 0 && discriminative === 0) notes.push("Every task is either always solved or never solved: the suite cannot tell the variants apart.");
+  if (errorShare > 0.2) notes.push(`Run failures: ${Math.round(errorShare * 100)}%. The result is not counted.`);
+  const activation = skillTrials.length ? skillTrials.filter((t) => t.activated).length / skillTrials.length : 0;
+  if (skillTrials.length > 0 && activation < 0.5) notes.push("The model rarely opens the skill. The description is probably weak.");
+
+  const tokensOf = (arm: Trial["arm"]) => {
+    const xs = valid.filter((t) => t.arm === arm && t.task.kind === "target").map((t) => t.tokens);
+    return Math.round(avg(xs));
+  };
+  const effect: ModelEffect = {
+    model, verdict: verdictOf(ci.low, ci.high, target.length, reps, errorShare),
+    deltaPp: ci.delta * 100, ciLowPp: ci.low * 100, ciHighPp: ci.high * 100,
+    baselineRate: avg(target.map((p) => p.baseline)), skillRate: avg(target.map((p) => p.skillRate)),
+    controlDeltaPp: control.length ? avg(control.map((p) => p.skillRate - p.baseline)) * 100 : null,
+    activationRate: activation, tasks: target.length, trials: trials.length, erroredTrials: trials.length - valid.length,
+    discriminativeTasks: discriminative, tokensBaseline: tokensOf("baseline"), tokensSkill: tokensOf("skill"), notes,
+  };
+  const examples = target.filter((p) => Math.abs(p.skillRate - p.baseline) >= 0.5).map((p): TrialExample => ({
+    taskId: p.task.id, model, kind: p.skillRate > p.baseline ? "helped" : "hurt",
+    prompt: p.task.prompt.slice(0, 280), baselineRate: p.baseline, skillRate: p.skillRate,
+  }));
+  return { effect, examples };
+}
+
+export async function runEval(o: EvalOptions): Promise<EvalResult> {
+  const ready = await o.sandbox.available();
+  if (!ready.ok) throw new Error(ready.reason ?? "Sandbox unavailable");
+
+  let used = 0, stoppedReason: string | null = null;
+  const spend = (n: number) => {
+    used += n;
+    if (used >= o.tokenBudget) { stoppedReason = "Token limit reached"; return false; }
+    return true;
+  };
+
+  type Job = { client: ModelClient; task: Task; arm: Trial["arm"] };
+  const jobs: Job[] = [];
+  // Arms are interleaved so that rate limits or drift during a run hit both arms alike.
+  for (let r = 0; r < o.reps; r++) for (const task of o.suite.tasks) for (const client of o.clients) {
+    jobs.push({ client, task, arm: "baseline" }, { client, task, arm: "skill" });
+  }
+
+  const trials: Trial[] = [];
+  let cursor = 0, done = 0;
+  const worker = async () => {
+    for (;;) {
+      if (stoppedReason) return;
+      const j = jobs[cursor++];
+      if (!j) return;
+      trials.push(await runTrial(o, j.client, j.task, j.arm, spend));
+      o.onProgress?.(++done, jobs.length);
+    }
+  };
+  await Promise.all(Array.from({ length: o.concurrency ?? 3 }, worker));
+
+  const parts = o.clients.map((c) => summarize(c.id, trials.filter((t) => t.model === c.id), o.reps));
+  return {
+    suiteId: o.suite.id, suiteOrigin: o.suite.origin, suiteReviewed: o.suite.reviewed, reps: o.reps, sandbox: o.sandbox.kind,
+    complete: stoppedReason === null, stoppedReason,
+    effects: parts.map((p) => p.effect), examples: parts.flatMap((p) => p.examples).slice(0, 12), tokensUsed: used,
+  };
+}
+

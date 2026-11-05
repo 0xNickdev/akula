@@ -1,0 +1,185 @@
+import type { Metadata } from "next";
+import { notFound } from "next/navigation";
+import Link from "next/link";
+import { ChevronRight, ExternalLink } from "lucide-react";
+import { db } from "@/db";
+import { getSkill } from "@/db/repo";
+import type { Finding, Report } from "@/core/types";
+import { CATEGORY, COMPAT, EFFECT, REC, scanSummary, SEVERITY, shortModel, signedPp } from "@/lib/labels";
+import { EffectRow } from "@/components/EffectPlot";
+import { Pill, Status, VerdictBadge } from "@/components/ui";
+
+export const dynamic = "force-dynamic";
+
+type Params = { params: Promise<{ slug: string }> };
+
+export async function generateMetadata({ params }: Params): Promise<Metadata> {
+  const s = getSkill(db(), (await params).slug);
+  return { title: s?.name ?? "Report", robots: s?.published ? undefined : { index: false, follow: false } };
+}
+
+function FindingItem({ f }: { f: Finding }) {
+  const sev = SEVERITY[f.severity];
+  return (
+    <details className="finding" open={f.severity === "critical"}>
+      <summary>
+        <ChevronRight className="finding-chevron" size={16} aria-hidden />
+        <span className="finding-sev"><Status tone={sev.tone}>{sev.label}</Status></span>
+        <span className="finding-title">{f.title}</span>
+        <code className="finding-loc">{f.file}{f.line ? `:${f.line}` : ""}</code>
+      </summary>
+      <div className="finding-body">
+        {f.excerpt && <pre className="code">{f.excerpt}</pre>}
+        <p>{f.why}</p>
+        <p><b>What to do:</b> {f.fix}</p>
+        <p className="finding-meta">
+          {CATEGORY[f.category]}
+          {f.downgraded && " · in a code example, severity lowered"}
+          {f.decoded && " · found in decoded base64"}
+        </p>
+      </div>
+    </details>
+  );
+}
+
+function List({ label, items }: { label: string; items: string[] }) {
+  return (
+    <div className="kv">
+      <dt>{label}</dt>
+      <dd>{items.length ? items.map((x) => <Pill key={x}>{x}</Pill>) : <span className="muted">none</span>}</dd>
+    </div>
+  );
+}
+
+export default async function ReportPage({ params }: Params) {
+  const s = getSkill(db(), (await params).slug);
+  if (!s?.report) notFound();
+  const r = JSON.parse(s.report) as Report;
+  const rec = REC[r.recommendation];
+  const summary = scanSummary(r.security);
+  const sec = r.security;
+  const perms = r.compatibility.permissions;
+  const ev = r.effect;
+  const date = new Date(r.generatedAt).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" });
+
+  return (
+    <article className="report">
+      <header className="report-head">
+        <div>
+          <h1>{s.name}</h1>
+          <p className="lede">{s.description || "No description provided."}</p>
+          <p className="report-meta">
+            {s.author && <span>{s.author}</span>}
+            {s.source_url && <a href={s.source_url} rel="noreferrer noopener" target="_blank">Source <ExternalLink size={13} aria-hidden /></a>}
+            <span>Checked {date}</span>
+            <code title={r.bundleHash}>{r.bundleHash.slice(0, 12)}</code>
+          </p>
+        </div>
+        <aside className={`verdict verdict-${rec.tone}`} aria-label="Recommendation">
+          <VerdictBadge tone={rec.tone}>{rec.label}</VerdictBadge>
+          <ul>{r.reasons.map((x) => <li key={x}>{x}</li>)}</ul>
+          <Link className="verdict-how" href="/methodology">How the recommendation is calculated</Link>
+        </aside>
+      </header>
+
+      <section className="section" aria-labelledby="sec">
+        <div className="section-head">
+          <h2 id="sec">Security</h2>
+          <Status tone={summary.tone}>{summary.label}</Status>
+        </div>
+        <p className="section-note">
+          Files checked: {sec.coverage.scanned} of {sec.coverage.total}.
+          {sec.coverage.skipped.length > 0 && ` Not read: ${sec.coverage.skipped.length}.`}
+          {sec.status !== "fail" && " Static analysis does not guarantee safety: it finds only known techniques."}
+        </p>
+        {sec.findings.length > 0 && <div className="findings">{sec.findings.map((f, i) => <FindingItem key={`${f.rule}-${i}`} f={f} />)}</div>}
+      </section>
+
+      <section className="section" aria-labelledby="eff">
+        <div className="section-head"><h2 id="eff">Effect by model</h2></div>
+        {ev ? (
+          <>
+            <p className="section-note">
+              Difference in success rate with and without the skill, in percentage points. The bar and the numbers in brackets show the 95% interval. The vertical line marks zero; gridlines are 30 pp apart.
+              Repetitions: {ev.reps}. Sandbox: {ev.sandbox}.
+              {ev.suiteOrigin === "generated" && !ev.suiteReviewed && " Tasks were generated and have not been reviewed by a person."}
+            </p>
+            <div className="table-scroll">
+              <table className="table">
+                <thead><tr><th>Model</th><th className="col-plot">Effect</th><th>Conclusion</th><th>Without skill</th><th>With skill</th><th>Unrelated tasks</th></tr></thead>
+                <tbody>
+                  {ev.effects.map((e) => (
+                    <tr key={e.model}>
+                      <td className="col-model"><code>{shortModel(e.model)}</code></td>
+                      <td className="col-plot"><EffectRow e={e} wide /></td>
+                      <td data-label="Conclusion"><Status tone={EFFECT[e.verdict].tone}>{EFFECT[e.verdict].label}</Status></td>
+                      <td className="num" data-label="Without skill">{Math.round(e.baselineRate * 100)}%</td>
+                      <td className="num" data-label="With skill">{Math.round(e.skillRate * 100)}%</td>
+                      <td className="num" data-label="Unrelated tasks">{e.controlDeltaPp === null ? "—" : `${signedPp(e.controlDeltaPp)} pp`}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+            {ev.effects.flatMap((e) => e.notes).length > 0 && (
+              <ul className="notes">{[...new Set(ev.effects.flatMap((e) => e.notes))].map((n) => <li key={n}>{n}</li>)}</ul>
+            )}
+            {ev.examples.length > 0 && (
+              <>
+                <h3>Where the skill made the biggest difference</h3>
+                <ul className="examples">
+                  {ev.examples.map((x) => (
+                    <li key={`${x.model}-${x.taskId}`}>
+                      <Status tone={x.kind === "helped" ? "good" : "bad"}>{x.kind === "helped" ? "Helped" : "Hurt"}</Status>
+                      <span>{x.prompt}</span>
+                      <code>{shortModel(x.model)} · {Math.round(x.baselineRate * 100)}% → {Math.round(x.skillRate * 100)}%</code>
+                    </li>
+                  ))}
+                </ul>
+              </>
+            )}
+          </>
+        ) : (
+          <div className="unmeasured">
+            <p><b>This version has not been measured.</b> We do not know whether the skill helps an agent. The recommendation rests on static analysis only.</p>
+          </div>
+        )}
+      </section>
+
+      <section className="section" aria-labelledby="cmp">
+        <div className="section-head">
+          <h2 id="cmp">Compatibility and permissions</h2>
+          <Status tone={COMPAT[r.compatibility.overall].tone}>{COMPAT[r.compatibility.overall].label}</Status>
+        </div>
+        {r.compatibility.rows.length > 0 && (
+          <ul className="compat">
+            {r.compatibility.rows.map((c) => (
+              <li key={c.model}><code>{shortModel(c.model)}</code><Status tone={COMPAT[c.status].tone}>{COMPAT[c.status].label}</Status><span className="muted">{c.detail}</span></li>
+            ))}
+          </ul>
+        )}
+        <dl className="kvs">
+          <List label="Declared tools" items={perms.declaredTools} />
+          <List label="Inferred from files" items={perms.inferredTools} />
+          <List label="Programs" items={perms.binaries} />
+          <List label="External hosts" items={perms.hosts} />
+          <List label="Environment variables" items={perms.envVars} />
+        </dl>
+      </section>
+
+      {r.audit.length > 0 && (
+        <section className="section" aria-labelledby="aud">
+          <div className="section-head"><h2 id="aud">Text review</h2></div>
+          <p className="section-note">Models' opinion of the skill text. It does not affect the recommendation.</p>
+          {r.audit.map((a) => (
+            <div className="audit" key={a.model}>
+              <p><code>{shortModel(a.model)}</code> · clarity {a.clarity} of 10</p>
+              <p>{a.summary}</p>
+              {[...a.contradictions, ...a.weakSpots].length > 0 && <ul>{[...a.contradictions, ...a.weakSpots].map((x) => <li key={x}>{x}</li>)}</ul>}
+            </div>
+          ))}
+        </section>
+      )}
+    </article>
+  );
+}

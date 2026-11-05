@@ -1,0 +1,147 @@
+export type Severity = "critical" | "high" | "medium" | "low" | "info";
+export type ScanStatus = "pass" | "warn" | "fail";
+export type FindingCategory =
+  | "injection" | "exfiltration" | "remote_exec" | "persistence" | "destructive"
+  | "privilege" | "obfuscation" | "secrets" | "supply_chain" | "coverage";
+
+export interface BundleFile {
+  path: string;
+  size: number;
+  sha256: string;
+  /** null when the file is binary or too large to be read as text. */
+  content: string | null;
+  binary: boolean;
+  oversize: boolean;
+  symlink?: string;
+}
+
+export interface SkillSource {
+  kind: "upload" | "github";
+  url?: string;
+  owner?: string;
+  repo?: string;
+  ref?: string;
+  commit?: string;
+  path?: string;
+}
+
+export interface SkillBundle {
+  name: string;
+  description: string;
+  author: string | null;
+  frontmatter: Record<string, unknown>;
+  frontmatterError: string | null;
+  skillPath: string;
+  files: BundleFile[];
+  /** Hash over every path and file hash. Each report is bound to exactly this value. */
+  hash: string;
+  source: SkillSource;
+}
+
+export interface Finding {
+  rule: string;
+  title: string;
+  severity: Severity;
+  category: FindingCategory;
+  file: string;
+  line: number | null;
+  excerpt: string | null;
+  why: string;
+  fix: string;
+  /** Set when the severity was lowered because the match sits in a code sample. */
+  downgraded?: boolean;
+  /** Set when the match came from a decoded base64 payload. */
+  decoded?: boolean;
+}
+
+export interface Permissions {
+  declaredTools: string[];
+  inferredTools: string[];
+  hosts: string[];
+  envVars: string[];
+  binaries: string[];
+  scripts: string[];
+  hasHooks: boolean;
+  hasMcp: boolean;
+}
+
+export interface ScanResult {
+  engine: string;
+  status: ScanStatus;
+  counts: Record<Severity, number>;
+  findings: Finding[];
+  permissions: Permissions;
+  coverage: { scanned: number; total: number; skipped: string[] };
+}
+
+export type EffectVerdict = "improves" | "harms" | "no_effect" | "inconclusive";
+export type CompatStatus = "stable" | "unstable" | "broken" | "not_measured";
+
+export interface ModelEffect {
+  model: string;
+  verdict: EffectVerdict;
+  /** Percentage points, with-skill minus baseline. */
+  deltaPp: number;
+  ciLowPp: number;
+  ciHighPp: number;
+  baselineRate: number;
+  skillRate: number;
+  controlDeltaPp: number | null;
+  activationRate: number;
+  tasks: number;
+  trials: number;
+  erroredTrials: number;
+  discriminativeTasks: number;
+  tokensBaseline: number;
+  tokensSkill: number;
+  notes: string[];
+}
+
+export interface TrialExample {
+  taskId: string;
+  model: string;
+  kind: "helped" | "hurt";
+  prompt: string;
+  baselineRate: number;
+  skillRate: number;
+}
+
+export interface EvalResult {
+  suiteId: string;
+  suiteOrigin: "human" | "generated";
+  suiteReviewed: boolean;
+  reps: number;
+  sandbox: string;
+  complete: boolean;
+  stoppedReason: string | null;
+  effects: ModelEffect[];
+  examples: TrialExample[];
+  tokensUsed: number;
+}
+
+export interface AuditNote {
+  model: string;
+  clarity: number;
+  summary: string;
+  contradictions: string[];
+  weakSpots: string[];
+}
+
+export type Recommendation = "use" | "caution" | "avoid" | "unmeasured";
+
+export interface CompatRow {
+  model: string;
+  status: CompatStatus;
+  detail: string;
+}
+
+export interface Report {
+  bundleHash: string;
+  generatedAt: string;
+  recommendation: Recommendation;
+  reasons: string[];
+  security: ScanResult;
+  effect: EvalResult | null;
+  compatibility: { overall: CompatStatus; rows: CompatRow[]; permissions: Permissions };
+  audit: AuditNote[];
+}

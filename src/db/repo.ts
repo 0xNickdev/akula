@@ -1,0 +1,156 @@
+import { randomBytes, randomUUID } from "node:crypto";
+import type Database from "better-sqlite3";
+import type { AuditNote, EvalResult, Recommendation, Report, ScanResult, SkillBundle } from "@/core/types";
+import { buildReport } from "@/core/report";
+import type { Suite, Task } from "@/core/eval/suite";
+
+const now = () => new Date().toISOString();
+
+export interface SkillRow {
+  id: number; slug: string; name: string; description: string; author: string | null;
+  source_url: string | null; published: number; latest_version_id: number | null; updated_at: string;
+}
+export interface CatalogRow extends SkillRow { recommendation: Recommendation | null; report: string | null }
+
+function sourceKey(b: SkillBundle): string {
+  if (b.source.kind === "github") return `gh:${b.source.owner}/${b.source.repo}:${b.source.path ?? ""}`.toLowerCase();
+  return `up:${b.hash}`;
+}
+
+function slugify(name: string) {
+  return name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 48) || "skill";
+}
+
+/** Stores a skill version. A resubmitted bundle reuses its version, so reports stay bound to the hash. */
+export function saveVersion(d: Database.Database, b: SkillBundle): { skillId: number; versionId: number; slug: string; isNew: boolean } {
+  return d.transaction(() => {
+    const key = sourceKey(b);
+    let skill = d.prepare("SELECT id, slug FROM skills WHERE source_key = ?").get(key) as { id: number; slug: string } | undefined;
+    if (!skill) {
+      const slug = `${slugify(b.name)}-${randomBytes(4).toString("hex")}`;
+      const r = d.prepare(`INSERT INTO skills (slug, source_key, name, description, author, source_url, created_at, updated_at) VALUES (?,?,?,?,?,?,?,?)`)
+        .run(slug, key, b.name, b.description, b.author, b.source.url ?? null, now(), now());
+      skill = { id: Number(r.lastInsertRowid), slug };
+    }
+    const existing = d.prepare("SELECT id FROM versions WHERE skill_id = ? AND bundle_hash = ?").get(skill.id, b.hash) as { id: number } | undefined;
+    const versionId = existing?.id ?? Number(d.prepare("INSERT INTO versions (skill_id, bundle_hash, commit_sha, bundle, created_at) VALUES (?,?,?,?,?)")
+      .run(skill.id, b.hash, b.source.commit ?? null, JSON.stringify(b), now()).lastInsertRowid);
+    d.prepare("UPDATE skills SET name=?, description=?, author=?, source_url=?, latest_version_id=?, updated_at=? WHERE id=?")
+      .run(b.name, b.description, b.author, b.source.url ?? null, versionId, now(), skill.id);
+    return { skillId: skill.id, versionId, slug: skill.slug, isNew: !existing };
+  })();
+}
+
+export function saveScan(d: Database.Database, versionId: number, r: ScanResult) {
+  d.prepare("INSERT OR REPLACE INTO scans (version_id, engine, status, result, created_at) VALUES (?,?,?,?,?)").run(versionId, r.engine, r.status, JSON.stringify(r), now());
+}
+
+export function saveEval(d: Database.Database, versionId: number, r: EvalResult) {
+  d.prepare("INSERT INTO eval_runs (version_id, suite_id, result, created_at) VALUES (?,?,?,?)").run(versionId, r.suiteId, JSON.stringify(r), now());
+}
+
+export function saveAudit(d: Database.Database, versionId: number, note: AuditNote) {
+  d.prepare("INSERT OR REPLACE INTO audits (version_id, model, note, created_at) VALUES (?,?,?,?)").run(versionId, note.model, JSON.stringify(note), now());
+}
+
+export function saveSuite(d: Database.Database, skillId: number, s: Suite) {
+  d.prepare("INSERT OR REPLACE INTO suites (id, skill_id, origin, reviewed, tasks, created_at) VALUES (?,?,?,?,?,?)").run(s.id, skillId, s.origin, s.reviewed ? 1 : 0, JSON.stringify(s.tasks), now());
+}
+
+export function latestSuite(d: Database.Database, skillId: number): Suite | null {
+  const r = d.prepare("SELECT * FROM suites WHERE skill_id = ? ORDER BY reviewed DESC, origin = 'human' DESC, created_at DESC LIMIT 1").get(skillId) as
+    { id: string; origin: Suite["origin"]; reviewed: number; tasks: string } | undefined;
+  return r ? { id: r.id, origin: r.origin, reviewed: !!r.reviewed, tasks: JSON.parse(r.tasks) as Task[] } : null;
+}
+
+/** Rebuilds the report from stored evidence. An eval counts only for the exact version it ran on. */
+export function refreshReport(d: Database.Database, versionId: number): Report {
+  const v = d.prepare("SELECT bundle_hash FROM versions WHERE id = ?").get(versionId) as { bundle_hash: string };
+  const scan = d.prepare("SELECT result FROM scans WHERE version_id = ?").get(versionId) as { result: string } | undefined;
+  if (!scan) throw new Error("No scan result");
+  const ev = d.prepare("SELECT result FROM eval_runs WHERE version_id = ? ORDER BY id DESC LIMIT 1").get(versionId) as { result: string } | undefined;
+  const notes = (d.prepare("SELECT note FROM audits WHERE version_id = ?").all(versionId) as { note: string }[]).map((r) => JSON.parse(r.note) as AuditNote);
+  const report = buildReport(v.bundle_hash, JSON.parse(scan.result) as ScanResult, ev ? (JSON.parse(ev.result) as EvalResult) : null, notes);
+  d.prepare("INSERT OR REPLACE INTO reports (version_id, recommendation, report, updated_at) VALUES (?,?,?,?)").run(versionId, report.recommendation, JSON.stringify(report), now());
+  return report;
+}
+
+export function bundleOf(d: Database.Database, versionId: number): SkillBundle {
+  const r = d.prepare("SELECT bundle FROM versions WHERE id = ?").get(versionId) as { bundle: string };
+  return JSON.parse(r.bundle) as SkillBundle;
+}
+
+export interface CatalogQuery { q?: string; rec?: string; sort?: string; limit?: number }
+
+export function listCatalog(d: Database.Database, query: CatalogQuery = {}): CatalogRow[] {
+  const where = ["s.published = 1"];
+  const args: unknown[] = [];
+  if (query.q) {
+    where.push("(s.name LIKE ? ESCAPE '\\' OR s.description LIKE ? ESCAPE '\\' OR s.author LIKE ? ESCAPE '\\')");
+    const like = `%${query.q.replace(/[\\%_]/g, "\\$&")}%`;
+    args.push(like, like, like);
+  }
+  if (query.rec) { where.push("r.recommendation = ?"); args.push(query.rec); }
+  // Evidence first: proven verdicts and warnings lead, unmeasured skills follow.
+  const rank = "CASE r.recommendation WHEN 'use' THEN 0 WHEN 'avoid' THEN 1 WHEN 'caution' THEN 2 ELSE 3 END";
+  const order = query.sort === "name" ? "s.name COLLATE NOCASE" : `${rank}, s.name COLLATE NOCASE`;
+  return d.prepare(`SELECT s.*, r.recommendation, r.report FROM skills s
+    LEFT JOIN reports r ON r.version_id = s.latest_version_id
+    WHERE ${where.join(" AND ")} ORDER BY ${order} LIMIT ?`).all(...args, query.limit ?? 200) as CatalogRow[];
+}
+
+export function catalogCounts(d: Database.Database): Record<string, number> {
+  const rows = d.prepare(`SELECT COALESCE(r.recommendation,'none') rec, COUNT(*) n FROM skills s
+    LEFT JOIN reports r ON r.version_id = s.latest_version_id WHERE s.published = 1 GROUP BY 1`).all() as { rec: string; n: number }[];
+  return Object.fromEntries(rows.map((r) => [r.rec, r.n]));
+}
+
+export function getSkill(d: Database.Database, slug: string): (CatalogRow & { bundle_hash: string | null; commit_sha: string | null }) | null {
+  return (d.prepare(`SELECT s.*, r.recommendation, r.report, v.bundle_hash, v.commit_sha FROM skills s
+    LEFT JOIN reports r ON r.version_id = s.latest_version_id
+    LEFT JOIN versions v ON v.id = s.latest_version_id WHERE s.slug = ?`).get(slug) as never) ?? null;
+}
+
+export function setPublished(d: Database.Database, slug: string, on: boolean): boolean {
+  return d.prepare("UPDATE skills SET published = ? WHERE slug = ?").run(on ? 1 : 0, slug).changes > 0;
+}
+
+// Job queue. A lease lets another worker pick the job up if this one dies.
+export interface Job { id: string; type: string; payload: string; status: string; attempts: number; progress: string | null; result: string | null; error: string | null }
+
+const LEASE_MS: Record<string, number> = { ingest: 5 * 60_000, eval: 6 * 3600_000, audit: 10 * 60_000 };
+const MAX_ATTEMPTS = 3;
+
+export function enqueue(d: Database.Database, type: string, payload: unknown, client: string | null = null): string {
+  const id = randomUUID();
+  d.prepare("INSERT INTO jobs (id, type, payload, client, created_at, updated_at) VALUES (?,?,?,?,?,?)").run(id, type, JSON.stringify(payload), client, now(), now());
+  return id;
+}
+
+export function claimJob(d: Database.Database): Job | null {
+  return d.transaction(() => {
+    const t = Date.now();
+    d.prepare(`UPDATE jobs SET status='failed', error='Maximum attempts exceeded', updated_at=? WHERE status='running' AND lease_until < ? AND attempts >= ?`).run(now(), t, MAX_ATTEMPTS);
+    const job = d.prepare(`SELECT * FROM jobs WHERE status='queued' OR (status='running' AND lease_until < ?) ORDER BY created_at LIMIT 1`).get(t) as Job | undefined;
+    if (!job) return null;
+    d.prepare("UPDATE jobs SET status='running', attempts=attempts+1, lease_until=?, updated_at=? WHERE id=?").run(t + (LEASE_MS[job.type] ?? 600_000), now(), job.id);
+    return { ...job, status: "running", attempts: job.attempts + 1 };
+  })();
+}
+
+export function finishJob(d: Database.Database, id: string, result: unknown) {
+  d.prepare("UPDATE jobs SET status='done', result=?, lease_until=NULL, updated_at=? WHERE id=?").run(JSON.stringify(result), now(), id);
+}
+export function failJob(d: Database.Database, id: string, error: string) {
+  d.prepare("UPDATE jobs SET status='failed', error=?, lease_until=NULL, updated_at=? WHERE id=?").run(error.slice(0, 500), now(), id);
+}
+export function jobProgress(d: Database.Database, id: string, progress: string) {
+  d.prepare("UPDATE jobs SET progress=?, updated_at=? WHERE id=?").run(progress, now(), id);
+}
+export function getJob(d: Database.Database, id: string): Job | null {
+  return (d.prepare("SELECT * FROM jobs WHERE id = ?").get(id) as Job | undefined) ?? null;
+}
+export function recentByClient(d: Database.Database, client: string, sinceMs: number): number {
+  const since = new Date(Date.now() - sinceMs).toISOString();
+  return (d.prepare("SELECT COUNT(*) n FROM jobs WHERE client = ? AND created_at > ?").get(client, since) as { n: number }).n;
+}

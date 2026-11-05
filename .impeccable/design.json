@@ -1,0 +1,542 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-11-05T13:19:33.660Z",
+  "title": "Design System: Akula",
+  "extensions": {
+    "colorMeta": {
+      "bg": {
+        "role": "neutral",
+        "displayName": "Near-Black Ground",
+        "canonical": "#0a0b0d",
+        "tonalRamp": [
+          "#0a0b0c",
+          "#232426",
+          "#3e4042",
+          "#5c5e60",
+          "#7c7d80",
+          "#9d9ea1",
+          "#c3c4c6",
+          "#eeeef0"
+        ]
+      },
+      "surface": {
+        "role": "neutral",
+        "displayName": "Raised Slate",
+        "canonical": "#121318",
+        "tonalRamp": [
+          "#0a0b0e",
+          "#232429",
+          "#3e3f45",
+          "#5c5d64",
+          "#7b7d83",
+          "#9c9ea5",
+          "#c3c4c9",
+          "#edeef2"
+        ]
+      },
+      "surface-2": {
+        "role": "neutral",
+        "displayName": "Inset Slate",
+        "canonical": "#1a1c22",
+        "tonalRamp": [
+          "#0a0b0f",
+          "#222429",
+          "#3d4046",
+          "#5b5d65",
+          "#7a7d85",
+          "#9b9ea6",
+          "#c2c4ca",
+          "#edeef2"
+        ]
+      },
+      "surface-hover": {
+        "role": "neutral",
+        "displayName": "Hover Slate",
+        "canonical": "#15161c",
+        "tonalRamp": [
+          "#0a0b0f",
+          "#232429",
+          "#3e3f46",
+          "#5c5d65",
+          "#7b7d85",
+          "#9c9ea6",
+          "#c2c4ca",
+          "#edeef2"
+        ]
+      },
+      "line": {
+        "role": "neutral",
+        "displayName": "Hairline",
+        "canonical": "#262931",
+        "tonalRamp": [
+          "#090b10",
+          "#21242b",
+          "#3c4048",
+          "#5a5d67",
+          "#797d87",
+          "#9a9ea8",
+          "#c1c4cc",
+          "#eceef3"
+        ]
+      },
+      "line-strong": {
+        "role": "neutral",
+        "displayName": "Strong Hairline",
+        "canonical": "#383c46",
+        "tonalRamp": [
+          "#090b10",
+          "#21242c",
+          "#3c404a",
+          "#595d68",
+          "#797d88",
+          "#9a9eaa",
+          "#c0c4cd",
+          "#eceef4"
+        ]
+      },
+      "text": {
+        "role": "neutral",
+        "displayName": "Paper White",
+        "canonical": "#eef0f4",
+        "tonalRamp": [
+          "#0a0b0d",
+          "#232427",
+          "#3e4043",
+          "#5c5e61",
+          "#7b7d81",
+          "#9d9ea2",
+          "#c3c4c7",
+          "#edeef0"
+        ]
+      },
+      "prose-text": {
+        "role": "neutral",
+        "displayName": "Soft Paper",
+        "canonical": "#d3d6dd",
+        "tonalRamp": [
+          "#0a0b0e",
+          "#222429",
+          "#3d4045",
+          "#5b5e64",
+          "#7a7d83",
+          "#9c9ea5",
+          "#c2c4c9",
+          "#edeef2"
+        ]
+      },
+      "muted": {
+        "role": "neutral",
+        "displayName": "Quiet Text",
+        "canonical": "#a0a6b2",
+        "tonalRamp": [
+          "#090b10",
+          "#20242c",
+          "#3b404a",
+          "#585e69",
+          "#787d89",
+          "#999faa",
+          "#c0c4cd",
+          "#eceef4"
+        ]
+      },
+      "placeholder": {
+        "role": "neutral",
+        "displayName": "Placeholder Grey",
+        "canonical": "#7f8592",
+        "tonalRamp": [
+          "#080b11",
+          "#20242d",
+          "#3a404b",
+          "#585e6a",
+          "#777d8a",
+          "#989eac",
+          "#bfc4ce",
+          "#ebeef5"
+        ]
+      },
+      "accent": {
+        "role": "primary",
+        "displayName": "Cold Signal Blue",
+        "canonical": "#8fb3ff",
+        "tonalRamp": [
+          "#01062b",
+          "#091e55",
+          "#1f3b7c",
+          "#3c5a9f",
+          "#5a7bc2",
+          "#7b9de5",
+          "#a9c4fc",
+          "#e7effe"
+        ]
+      },
+      "accent-hover": {
+        "role": "primary",
+        "displayName": "Pale Signal Blue",
+        "canonical": "#a8c4ff",
+        "tonalRamp": [
+          "#020823",
+          "#10214a",
+          "#283d6e",
+          "#445c90",
+          "#637cb3",
+          "#849ed5",
+          "#b0c4ef",
+          "#e7effe"
+        ]
+      },
+      "accent-ink": {
+        "role": "primary",
+        "displayName": "Blue Ink",
+        "canonical": "#0b1220",
+        "tonalRamp": [
+          "#070b14",
+          "#1d2432",
+          "#374050",
+          "#555e70",
+          "#747e90",
+          "#959fb2",
+          "#bdc4d3",
+          "#eaeff8"
+        ]
+      },
+      "good": {
+        "role": "secondary",
+        "displayName": "Audit Green",
+        "canonical": "#4fd19a",
+        "tonalRamp": [
+          "#000f07",
+          "#002c1b",
+          "#024c32",
+          "#046f4b",
+          "#079465",
+          "#36b884",
+          "#85d9b0",
+          "#c9fde2"
+        ]
+      },
+      "warn": {
+        "role": "secondary",
+        "displayName": "Audit Amber",
+        "canonical": "#f0bb4b",
+        "tonalRamp": [
+          "#110a00",
+          "#302101",
+          "#533b00",
+          "#785702",
+          "#a07505",
+          "#c7951e",
+          "#e4be75",
+          "#ffecca"
+        ]
+      },
+      "bad": {
+        "role": "secondary",
+        "displayName": "Audit Red",
+        "canonical": "#ff6b70",
+        "tonalRamp": [
+          "#1f0002",
+          "#4b000c",
+          "#7c001a",
+          "#ac162d",
+          "#d3424c",
+          "#f8696e",
+          "#ffaaa8",
+          "#fee9e8"
+        ]
+      },
+      "none": {
+        "role": "secondary",
+        "displayName": "No-Claim Grey",
+        "canonical": "#a0a6b2",
+        "tonalRamp": [
+          "#090b10",
+          "#20242c",
+          "#3b404a",
+          "#585e69",
+          "#787d89",
+          "#999faa",
+          "#c0c4cd",
+          "#eceef4"
+        ]
+      }
+    },
+    "typographyMeta": {
+      "headline": {
+        "displayName": "Headline",
+        "purpose": "One page title per view."
+      },
+      "title": {
+        "displayName": "Title",
+        "purpose": "Report section and empty-state titles."
+      },
+      "card-title": {
+        "displayName": "Card Title",
+        "purpose": "Skill name in a catalog row."
+      },
+      "body": {
+        "displayName": "Body",
+        "purpose": "Default text."
+      },
+      "body-sm": {
+        "displayName": "Body Small",
+        "purpose": "Notes, field labels and table cells in the dense UI."
+      },
+      "label": {
+        "displayName": "Label",
+        "purpose": "Metric names above values, in sentence case."
+      },
+      "control": {
+        "displayName": "Control",
+        "purpose": "Buttons and tabs."
+      },
+      "status": {
+        "displayName": "Status",
+        "purpose": "Audit words on a status line."
+      },
+      "verdict": {
+        "displayName": "Verdict",
+        "purpose": "The recommendation on the verdict badge."
+      },
+      "data": {
+        "displayName": "Data",
+        "purpose": "Effect values, with tabular figures."
+      },
+      "data-table": {
+        "displayName": "Data Table",
+        "purpose": "Rates and deltas in report tables."
+      },
+      "data-label": {
+        "displayName": "Data Label",
+        "purpose": "Model names on effect rows."
+      },
+      "data-pill": {
+        "displayName": "Data Pill",
+        "purpose": "Tool names, binaries and hosts in pills."
+      }
+    },
+    "shadows": [],
+    "motion": [
+      {
+        "name": "ease",
+        "value": "cubic-bezier(0.16, 1, 0.3, 1)",
+        "purpose": "Expo-out easing for the interval grow, chevron turn and report-arrow nudge."
+      },
+      {
+        "name": "state",
+        "value": "0.15s",
+        "purpose": "Colour, border and background changes on hover."
+      },
+      {
+        "name": "nudge",
+        "value": "0.2s var(--ease)",
+        "purpose": "Finding chevron rotation and the 3px report-arrow slide."
+      },
+      {
+        "name": "interval-grow",
+        "value": "0.6s var(--ease) both",
+        "purpose": "Confidence interval scales out from its centre on load."
+      },
+      {
+        "name": "spin",
+        "value": "0.9s linear infinite",
+        "purpose": "Loader icon in the busy submit button."
+      },
+      {
+        "name": "reduced-motion",
+        "value": "animation: none; transition: none",
+        "purpose": "All motion stops under prefers-reduced-motion, leaving the final state drawn."
+      }
+    ],
+    "breakpoints": [
+      {
+        "name": "phone-narrow",
+        "value": "420px"
+      },
+      {
+        "name": "phone",
+        "value": "760px"
+      },
+      {
+        "name": "report-head",
+        "value": "900px"
+      },
+      {
+        "name": "table-stack",
+        "value": "1040px"
+      }
+    ]
+  },
+  "components": [
+    {
+      "name": "Primary Button",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "The main action of a view.",
+      "html": "<button class=\"ds-btn-primary\">Проверить скилл</button>",
+      "css": ".ds-btn-primary { display: inline-flex; align-items: center; justify-content: center; gap: 8px; height: 40px; padding-inline: 16px; border-radius: var(--radius-sm); font: 500 14px/1 var(--font-sans), sans-serif; text-decoration: none; cursor: pointer; transition: background 0.15s, border-color 0.15s; background: var(--accent); color: var(--accent-ink); border: 1px solid var(--accent); font-weight: 600; } .ds-btn-primary:hover { background: #a8c4ff; border-color: #a8c4ff; } .ds-btn-primary:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }"
+    },
+    {
+      "name": "Default Button",
+      "kind": "button",
+      "refersTo": "button",
+      "description": "Every secondary action: retry, reset, back to catalog.",
+      "html": "<button class=\"ds-btn\">В каталог</button>",
+      "css": ".ds-btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; height: 40px; padding-inline: 16px; border-radius: var(--radius-sm); font: 500 14px/1 var(--font-sans), sans-serif; text-decoration: none; cursor: pointer; transition: background 0.15s, border-color 0.15s; background: var(--surface-2); color: var(--text); border: 1px solid var(--line-strong); } .ds-btn:hover { border-color: var(--muted); } .ds-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }"
+    },
+    {
+      "name": "Text Input",
+      "kind": "input",
+      "refersTo": "input",
+      "description": "Ground-filled field whose border turns blue on focus.",
+      "html": "<input class=\"ds-input\" type=\"url\" placeholder=\"https://github.com/owner/repo\" aria-label=\"Репозиторий или папка скилла\" />",
+      "css": ".ds-input { width: 100%; background: var(--bg); color: var(--text); border: 1px solid var(--line-strong); border-radius: var(--radius-sm); padding: 10px 12px; font: 400 14px/1.5 var(--font-sans), sans-serif; } .ds-input::placeholder { color: #7f8592; } .ds-input:focus { border-color: var(--accent); outline: none; }"
+    },
+    {
+      "name": "Top Navigation",
+      "kind": "nav",
+      "refersTo": "top-bar",
+      "description": "Sticky translucent bar with the fin, wordmark, text links and the small primary button.",
+      "html": "<header class=\"ds-top\"><a class=\"ds-brand\" href=\"#\"><svg width=\"22\" height=\"18\" viewBox=\"0 0 22 18\" fill=\"none\" aria-hidden=\"true\"><path d=\"M1 17C8 16 12 9 13 1c3 4 7 10 8 16H1Z\" fill=\"currentColor\"/></svg> Akula</a><nav class=\"ds-nav\" aria-label=\"Основная навигация\"><a href=\"#\">Каталог</a><a href=\"#\">Методика</a><a class=\"ds-nav-action\" href=\"#\">Проверить скилл</a></nav></header>",
+      "css": ".ds-top { display: flex; align-items: center; justify-content: space-between; height: 60px; gap: 16px; padding-inline: 24px; background: color-mix(in srgb, var(--bg) 88%, transparent); backdrop-filter: blur(10px); border-bottom: 1px solid var(--line); color: var(--text); } .ds-brand { display: inline-flex; align-items: center; gap: 9px; font-size: 17px; font-weight: 650; letter-spacing: -0.01em; text-decoration: none; color: inherit; } .ds-brand svg { color: var(--accent); } .ds-nav { display: flex; align-items: center; gap: 22px; font-size: 14px; } .ds-nav a:not(.ds-nav-action) { color: var(--muted); text-decoration: none; transition: color 0.15s; } .ds-nav a:not(.ds-nav-action):hover { color: var(--text); } .ds-nav a:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 4px; } .ds-nav-action { display: inline-flex; align-items: center; height: 34px; padding-inline: 12px; background: var(--accent); color: var(--accent-ink); border: 1px solid var(--accent); border-radius: var(--radius-sm); font: 600 13.5px/1 var(--font-sans), sans-serif; text-decoration: none; transition: background 0.15s, border-color 0.15s; } .ds-nav-action:hover { background: #a8c4ff; border-color: #a8c4ff; }"
+    },
+    {
+      "name": "Filter Chip",
+      "kind": "chip",
+      "refersTo": "chip",
+      "description": "Recommendation filter with a count. Stays neutral, and takes blue only when selected.",
+      "html": "<nav class=\"ds-filters\" aria-label=\"Фильтр по рекомендации\"><a class=\"ds-chip\" aria-current=\"page\" href=\"#\">Все <b>32</b></a><a class=\"ds-chip\" href=\"#\">С осторожностью <b>3</b></a><a class=\"ds-chip\" href=\"#\">Эффект не измерен <b>27</b></a></nav>",
+      "css": ".ds-filters { display: flex; gap: 8px; flex-wrap: wrap; } .ds-chip { display: inline-flex; align-items: center; gap: 7px; height: 32px; padding-inline: 12px; font-size: 13.5px; color: var(--muted); text-decoration: none; background: var(--surface); border: 1px solid var(--line); border-radius: 999px; transition: border-color 0.15s, color 0.15s; } .ds-chip b { font-weight: 500; font-variant-numeric: tabular-nums; } .ds-chip:hover { color: var(--text); border-color: var(--line-strong); } .ds-chip[aria-current] { color: var(--accent-ink); background: var(--accent); border-color: var(--accent); } .ds-chip:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }"
+    },
+    {
+      "name": "Data Pill",
+      "kind": "chip",
+      "refersTo": "pill",
+      "description": "A neutral fact in mono: tool, binary, host. It never carries a tone.",
+      "html": "<span class=\"ds-pill\">Bash</span> <span class=\"ds-pill\">www.apache.org</span>",
+      "css": ".ds-pill { display: inline-block; padding: 2px 9px; border: 1px solid var(--line-strong); border-radius: 999px; font: 400 12px/1.6 var(--font-mono), monospace; color: var(--muted); overflow-wrap: anywhere; }"
+    },
+    {
+      "name": "Status Line",
+      "kind": "custom",
+      "refersTo": "status-good",
+      "description": "Icon, word and colour together, with no container. All audit statements other than the verdict.",
+      "html": "<div class=\"ds-stack\"><span class=\"ds-status ds-status-good\"><svg width=\"14\" height=\"14\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><circle cx=\"12\" cy=\"12\" r=\"10\"/><path d=\"m16 9-5.5 5.5L8 12\"/></svg>Находок нет</span><span class=\"ds-status ds-status-warn\"><svg width=\"14\" height=\"14\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3\"/><path d=\"M12 9v4\"/><path d=\"M12 17h.01\"/></svg>Эффект не доказан</span><span class=\"ds-status ds-status-bad\"><svg width=\"14\" height=\"14\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><circle cx=\"12\" cy=\"12\" r=\"10\"/><line x1=\"12\" x2=\"12\" y1=\"8\" y2=\"12\"/><line x1=\"12\" x2=\"12.01\" y1=\"16\" y2=\"16\"/></svg>Критично: 2 из 9</span><span class=\"ds-status ds-status-none\"><svg width=\"14\" height=\"14\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M10.1 2.182a10 10 0 0 1 3.8 0\"/><path d=\"M13.9 21.818a10 10 0 0 1-3.8 0\"/><path d=\"M17.609 3.721a10 10 0 0 1 2.69 2.7\"/><path d=\"M2.182 13.9a10 10 0 0 1 0-3.8\"/><path d=\"M20.279 17.609a10 10 0 0 1-2.7 2.69\"/><path d=\"M21.818 10.1a10 10 0 0 1 0 3.8\"/><path d=\"M3.721 6.391a10 10 0 0 1 2.7-2.69\"/><path d=\"M6.391 20.279a10 10 0 0 1-2.69-2.7\"/></svg>Не измерено</span></div>",
+      "css": ".ds-stack { display: grid; gap: 8px; justify-items: start; } .ds-status { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 500; line-height: 1.3; white-space: nowrap; } .ds-status svg { flex: none; } .ds-status-good { color: var(--good); } .ds-status-warn { color: var(--warn); } .ds-status-bad { color: var(--bad); } .ds-status-none { color: var(--none); }"
+    },
+    {
+      "name": "Verdict Badge",
+      "kind": "custom",
+      "refersTo": "verdict-badge-good",
+      "description": "The only badge in the system: the recommendation, one per row and one per report.",
+      "html": "<div class=\"ds-badges\"><span class=\"ds-badge ds-badge-good\"><svg width=\"14\" height=\"14\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2.25\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><circle cx=\"12\" cy=\"12\" r=\"10\"/><path d=\"m16 9-5.5 5.5L8 12\"/></svg>Использовать</span><span class=\"ds-badge ds-badge-warn\"><svg width=\"14\" height=\"14\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2.25\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3\"/><path d=\"M12 9v4\"/><path d=\"M12 17h.01\"/></svg>С осторожностью</span><span class=\"ds-badge ds-badge-bad\"><svg width=\"14\" height=\"14\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2.25\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><circle cx=\"12\" cy=\"12\" r=\"10\"/><line x1=\"12\" x2=\"12\" y1=\"8\" y2=\"12\"/><line x1=\"12\" x2=\"12.01\" y1=\"16\" y2=\"16\"/></svg>Не использовать</span><span class=\"ds-badge ds-badge-none\"><svg width=\"14\" height=\"14\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2.25\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M10.1 2.182a10 10 0 0 1 3.8 0\"/><path d=\"M13.9 21.818a10 10 0 0 1-3.8 0\"/><path d=\"M17.609 3.721a10 10 0 0 1 2.69 2.7\"/><path d=\"M2.182 13.9a10 10 0 0 1 0-3.8\"/><path d=\"M20.279 17.609a10 10 0 0 1-2.7 2.69\"/><path d=\"M21.818 10.1a10 10 0 0 1 0 3.8\"/><path d=\"M3.721 6.391a10 10 0 0 1 2.7-2.69\"/><path d=\"M6.391 20.279a10 10 0 0 1-2.69-2.7\"/></svg>Эффект не измерен</span></div>",
+      "css": ".ds-badges { display: flex; gap: 8px; flex-wrap: wrap; } .ds-badge { display: inline-flex; align-items: center; gap: 6px; padding: 5px 11px; border: 1px solid; border-radius: 999px; font-size: 13px; font-weight: 600; line-height: 1.25; white-space: nowrap; } .ds-badge svg { flex: none; } .ds-badge-good { color: var(--good); border-color: color-mix(in srgb, var(--good) 50%, transparent); background: color-mix(in srgb, var(--good) 11%, transparent); } .ds-badge-warn { color: var(--warn); border-color: color-mix(in srgb, var(--warn) 50%, transparent); background: color-mix(in srgb, var(--warn) 11%, transparent); } .ds-badge-bad { color: var(--bad); border-color: color-mix(in srgb, var(--bad) 55%, transparent); background: color-mix(in srgb, var(--bad) 12%, transparent); } .ds-badge-none { color: var(--muted); border-color: var(--line-strong); }"
+    },
+    {
+      "name": "Effect Plot",
+      "kind": "custom",
+      "refersTo": "effect-axis",
+      "description": "The signature: a confidence interval on a zero axis per model, with the unmeasured dashed state.",
+      "html": "<div class=\"ds-plots\"><div class=\"ds-effect\" role=\"img\" aria-label=\"opus-5-5: +24 п.п. Помогает\"><span class=\"ds-effect-model\">opus-5-5</span><span class=\"ds-effect-axis\"><span class=\"ds-effect-zero\"></span><span class=\"ds-effect-ci ds-tone-good\" style=\"left: 59%; width: 22%\"></span><span class=\"ds-effect-point ds-tone-good\" style=\"left: 70%\"></span></span><span class=\"ds-effect-value ds-text-good\">+24</span></div><div class=\"ds-effect\" role=\"img\" aria-label=\"haiku-5-5: +6 п.п. Эффект не доказан\"><span class=\"ds-effect-model\">haiku-5-5</span><span class=\"ds-effect-axis\"><span class=\"ds-effect-zero\"></span><span class=\"ds-effect-ci ds-tone-warn\" style=\"left: 43%; width: 23%\"></span><span class=\"ds-effect-point ds-tone-warn\" style=\"left: 55%\"></span></span><span class=\"ds-effect-value ds-text-warn\">+6</span></div><div class=\"ds-effect ds-effect-empty\" role=\"img\" aria-label=\"Эффект не измерен\"><span class=\"ds-effect-axis\"><span class=\"ds-effect-zero\"></span></span><span class=\"ds-effect-note\">нет замеров</span></div></div>",
+      "css": ".ds-plots { display: grid; gap: 5px; max-width: 320px; } .ds-effect { display: grid; grid-template-columns: 74px minmax(40px, 1fr) 30px; align-items: center; gap: 8px; height: 18px; } .ds-effect-empty { grid-template-columns: minmax(40px, 1fr) auto; } .ds-effect-note { font-size: 12.5px; color: var(--muted); white-space: nowrap; } .ds-effect-model { font: 400 11.5px/1 var(--font-mono), monospace; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .ds-effect-axis { position: relative; height: 12px; } .ds-effect-axis::before { content: \"\"; position: absolute; inset: 50% 0 auto; height: 1px; background: var(--line-strong); } .ds-effect-empty .ds-effect-axis::before { background: none; border-top: 1px dashed var(--line-strong); } .ds-effect-axis::after { content: \"\"; position: absolute; inset: 3px 0; background: linear-gradient(var(--line-strong), var(--line-strong)) 25% / 1px 100% no-repeat, linear-gradient(var(--line-strong), var(--line-strong)) 75% / 1px 100% no-repeat; } .ds-effect-empty .ds-effect-axis::after { display: none; } .ds-effect-zero { z-index: 1; position: absolute; left: 50%; top: 0; bottom: 0; width: 1px; background: var(--muted); } .ds-effect-ci { z-index: 2; position: absolute; top: 50%; height: 4px; margin-top: -2px; border-radius: 2px; opacity: 0.55; transform-origin: center; animation: ds-grow 0.6s var(--ease) both; } .ds-effect-point { z-index: 3; position: absolute; top: 50%; width: 8px; height: 8px; margin: -4px 0 0 -4px; border-radius: 50%; } .ds-tone-good { background: var(--good); } .ds-tone-warn { background: var(--warn); } .ds-effect-value { white-space: nowrap; font: 500 12.5px/1 var(--font-mono), monospace; text-align: right; font-variant-numeric: tabular-nums; } .ds-text-good { color: var(--good); } .ds-text-warn { color: var(--warn); } .ds-text-none { color: var(--none); } @keyframes ds-grow { from { transform: scaleX(0); } } @media (prefers-reduced-motion: reduce) { .ds-effect-ci { animation: none; } }"
+    },
+    {
+      "name": "Catalog Row",
+      "kind": "card",
+      "refersTo": "card",
+      "description": "A horizontal row with no image: identity, metrics, verdict.",
+      "html": "<article class=\"ds-card\"><div><h2 class=\"ds-card-name\"><a href=\"#\">frontend-design</a></h2><p class=\"ds-card-author\">anthropics</p><p class=\"ds-card-desc\">Guidance for distinctive, intentional visual design.</p></div><dl class=\"ds-card-metrics\"><div class=\"ds-metric\"><dt>Безопасность</dt><dd><span class=\"ds-status ds-status-good\"><svg width=\"14\" height=\"14\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><circle cx=\"12\" cy=\"12\" r=\"10\"/><path d=\"m16 9-5.5 5.5L8 12\"/></svg>Находок нет</span><span class=\"ds-metric-sub\">Файлов: 2 из 2</span></dd></div><div class=\"ds-metric\"><dt>Эффект, п.п.</dt><dd><div class=\"ds-effect\" role=\"img\" aria-label=\"opus-5-5: +24 п.п. Помогает\"><span class=\"ds-effect-model\">opus-5-5</span><span class=\"ds-effect-axis\"><span class=\"ds-effect-zero\"></span><span class=\"ds-effect-ci ds-tone-good\" style=\"left: 59%; width: 22%\"></span><span class=\"ds-effect-point ds-tone-good\" style=\"left: 70%\"></span></span><span class=\"ds-effect-value ds-text-good\">+24</span></div><div class=\"ds-effect\" role=\"img\" aria-label=\"haiku-5-5: +6 п.п. Эффект не доказан\"><span class=\"ds-effect-model\">haiku-5-5</span><span class=\"ds-effect-axis\"><span class=\"ds-effect-zero\"></span><span class=\"ds-effect-ci ds-tone-warn\" style=\"left: 43%; width: 23%\"></span><span class=\"ds-effect-point ds-tone-warn\" style=\"left: 55%\"></span></span><span class=\"ds-effect-value ds-text-warn\">+6</span></div></dd></div><div class=\"ds-metric\"><dt>Требует</dt><dd class=\"ds-tools\"><span class=\"ds-pill\">Bash</span></dd></div></dl><div class=\"ds-card-verdict\"><span class=\"ds-badge ds-badge-good\"><svg width=\"14\" height=\"14\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2.25\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><circle cx=\"12\" cy=\"12\" r=\"10\"/><path d=\"m16 9-5.5 5.5L8 12\"/></svg>Использовать</span><a class=\"ds-card-open\" href=\"#\">Отчёт <svg width=\"15\" height=\"15\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M5 12h14\"/><path d=\"m12 5 7 7-7 7\"/></svg></a></div></article>",
+      "css": ".ds-card { display: grid; grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.45fr) 186px; align-items: start; gap: 28px; padding: 18px 20px; background: var(--surface); color: var(--text); border: 1px solid var(--line); border-radius: var(--radius); transition: border-color 0.15s, background 0.15s; } .ds-card:hover { border-color: var(--line-strong); background: #15161c; } .ds-card-name { margin: 0; font-size: 16px; font-weight: 600; line-height: 1.3; letter-spacing: -0.01em; } .ds-card-name a { color: inherit; text-decoration: none; } .ds-card-name a:hover { color: var(--accent); } .ds-card-author { margin: 1px 0 0; color: var(--muted); font-size: 13px; } .ds-card-desc { margin: 8px 0 0; color: var(--muted); font-size: 13.5px; line-height: 1.45; } .ds-card-metrics { display: grid; grid-template-columns: 124px minmax(0, 1fr) 118px; gap: 18px; margin: 0; } .ds-metric dt { color: var(--muted); font-size: 12px; margin-bottom: 6px; } .ds-metric dd { margin: 0; display: grid; gap: 5px; min-height: 22px; align-content: start; } .ds-metric dd.ds-tools { display: flex; flex-wrap: wrap; gap: 4px; } .ds-metric-sub { color: var(--muted); font-size: 12.5px; line-height: 1.35; } .ds-card-verdict { display: grid; justify-items: end; gap: 10px; text-align: right; } .ds-card-open { display: inline-flex; align-items: center; gap: 4px; color: var(--muted); font-size: 13px; text-decoration: none; transition: color 0.15s; } .ds-card-open:hover { color: var(--text); } .ds-card-open svg { transition: transform 0.2s var(--ease); } .ds-card-open:hover svg { transform: translateX(3px); } .ds-card-open:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 4px; } .ds-status { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 500; line-height: 1.3; white-space: nowrap; } .ds-status svg { flex: none; } .ds-status-good { color: var(--good); } .ds-status-warn { color: var(--warn); } .ds-status-bad { color: var(--bad); } .ds-status-none { color: var(--none); } .ds-badge { display: inline-flex; align-items: center; gap: 6px; padding: 5px 11px; border: 1px solid; border-radius: 999px; font-size: 13px; font-weight: 600; line-height: 1.25; white-space: nowrap; } .ds-badge svg { flex: none; } .ds-badge-good { color: var(--good); border-color: color-mix(in srgb, var(--good) 50%, transparent); background: color-mix(in srgb, var(--good) 11%, transparent); } .ds-badge-warn { color: var(--warn); border-color: color-mix(in srgb, var(--warn) 50%, transparent); background: color-mix(in srgb, var(--warn) 11%, transparent); } .ds-badge-bad { color: var(--bad); border-color: color-mix(in srgb, var(--bad) 55%, transparent); background: color-mix(in srgb, var(--bad) 12%, transparent); } .ds-badge-none { color: var(--muted); border-color: var(--line-strong); } .ds-pill { display: inline-block; padding: 2px 9px; border: 1px solid var(--line-strong); border-radius: 999px; font: 400 12px/1.6 var(--font-mono), monospace; color: var(--muted); overflow-wrap: anywhere; } .ds-effect { display: grid; grid-template-columns: 74px minmax(40px, 1fr) 30px; align-items: center; gap: 8px; height: 18px; } .ds-effect-empty { grid-template-columns: minmax(40px, 1fr) auto; } .ds-effect-note { font-size: 12.5px; color: var(--muted); white-space: nowrap; } .ds-effect-model { font: 400 11.5px/1 var(--font-mono), monospace; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .ds-effect-axis { position: relative; height: 12px; } .ds-effect-axis::before { content: \"\"; position: absolute; inset: 50% 0 auto; height: 1px; background: var(--line-strong); } .ds-effect-empty .ds-effect-axis::before { background: none; border-top: 1px dashed var(--line-strong); } .ds-effect-axis::after { content: \"\"; position: absolute; inset: 3px 0; background: linear-gradient(var(--line-strong), var(--line-strong)) 25% / 1px 100% no-repeat, linear-gradient(var(--line-strong), var(--line-strong)) 75% / 1px 100% no-repeat; } .ds-effect-empty .ds-effect-axis::after { display: none; } .ds-effect-zero { z-index: 1; position: absolute; left: 50%; top: 0; bottom: 0; width: 1px; background: var(--muted); } .ds-effect-ci { z-index: 2; position: absolute; top: 50%; height: 4px; margin-top: -2px; border-radius: 2px; opacity: 0.55; transform-origin: center; animation: ds-grow 0.6s var(--ease) both; } .ds-effect-point { z-index: 3; position: absolute; top: 50%; width: 8px; height: 8px; margin: -4px 0 0 -4px; border-radius: 50%; } .ds-tone-good { background: var(--good); } .ds-tone-warn { background: var(--warn); } .ds-effect-value { white-space: nowrap; font: 500 12.5px/1 var(--font-mono), monospace; text-align: right; font-variant-numeric: tabular-nums; } .ds-text-good { color: var(--good); } .ds-text-warn { color: var(--warn); } .ds-text-none { color: var(--none); } @keyframes ds-grow { from { transform: scaleX(0); } } @media (prefers-reduced-motion: reduce) { .ds-effect-ci { animation: none; } }"
+    }
+  ],
+  "narrative": {
+    "northStar": "The Proof Ledger",
+    "overview": "Akula reads like a ledger of checks, not a shop window. Each skill is one horizontal row of evidence on a near-black ground: who made it, what the scanner found, what was measured per model, and the single recommendation those facts add up to. The eye runs along rows and down columns, the way it does on a statement, and every mark on the row has to be earned by a check that actually ran.\n\nThe system is dark, dense and quiet so that the few coloured marks carry weight. Surfaces step up only slightly from the ground and are held by thin borders. One cold blue handles everything the visitor can do; green, amber and red are kept for what the audit found. Numbers and identifiers sit in a monospace, sentences in a warm open sans, so data and commentary never blur.\n\nThe system rejects the marketplace card: no image, no price, no buy button. Absence is treated as content. What was not measured is drawn, labelled and left empty instead of being tidied away.",
+    "keyCharacteristics": [
+      "Near-black ground with two lighter surface steps and 1px borders",
+      "Horizontal rows with no imagery: identity, metrics, verdict",
+      "One blue accent for action and selection; audit colours for audit meaning only",
+      "A confidence interval on a zero axis as the signature mark",
+      "Sans for language, mono for data, Cyrillic-first",
+      "Flat at rest, with no shadows anywhere"
+    ],
+    "rules": [
+      {
+        "name": "The Audit Colour Rule",
+        "body": "Red, amber and green carry audit meaning only. They never decorate, never mark an interface state, and never appear on a filter chip. A form validation error is not an audit result, so it renders in neutral text on Inset Slate with no red at all.",
+        "section": "colors"
+      },
+      {
+        "name": "The One Accent Rule",
+        "body": "Blue means \"you can act here\" or \"this is selected\", and it signs the brand fin. It never colours a measurement or a result.",
+        "section": "colors"
+      },
+      {
+        "name": "The Grey Claims Nothing Rule",
+        "body": "Grey is the tone of no claim. It is never softened green or a mild amber, and it never stands in for \"fine\".",
+        "section": "colors"
+      },
+      {
+        "name": "The Data Is Mono Rule",
+        "body": "Measured values and exact identifiers are set in JetBrains Mono: effect values, rates, model names, tool names, file paths, hashes. Sentences about that data stay in Onest, including counts inside a phrase (\"Файлов: 2 из 2\") and on filter chips.",
+        "section": "typography"
+      },
+      {
+        "name": "The Cyrillic Rule",
+        "body": "Russian is the interface language. Any face added to the system must ship a true Cyrillic, and both current faces load the latin and cyrillic subsets. Labels stay in sentence case.",
+        "section": "typography"
+      },
+      {
+        "name": "The Flat Ledger Rule",
+        "body": "Surfaces do not float. A surface separates by tone and hairline, and it responds by changing border or tone, never by rising.",
+        "section": "elevation"
+      },
+      {
+        "name": "The Dashed Means Absent Rule",
+        "body": "A dashed stroke means nothing is here yet: the unmeasured axis, an empty state, a file drop zone, and the broken ring of the no-claim icon. Dashes are never decoration.",
+        "section": "shapes"
+      },
+      {
+        "name": "The Status Triad Rule",
+        "body": "Status always pairs icon, word and colour. Remove any one and the other two still have to read. The coloured figure on an effect plot is a measurement, not a status: position against zero and the printed sign carry its meaning, and the row's accessible name carries the word.",
+        "section": "components"
+      },
+      {
+        "name": "The One Badge Rule",
+        "body": "The verdict is the only badge. Everything else the audit says is a status line, and neutral facts are data pills. A row or a report never carries two.",
+        "section": "components"
+      },
+      {
+        "name": "The Shared Zero Rule",
+        "body": "The confidence interval on a zero axis is the signature, and all axes in a report share one zero line: the same fixed scale, the same width, the zero tick at the same position in every row, so models compare by eye. Never rescale an axis to fit its own data.",
+        "section": "components"
+      },
+      {
+        "name": "The Unmeasured Rule",
+        "body": "Unmeasured stays visibly unmeasured. The effect slot on a catalog row and the effect and compatibility sections of a report stay in place and say so in words: an empty axis, a \"—\", a \"Не измерено\". Never drop those slots, draw an estimate, or let a missing number read as zero.",
+        "section": "components"
+      }
+    ],
+    "dos": [
+      "Do keep green, amber and red for audit results, and render non-audit errors in neutral text on Inset Slate.",
+      "Do build every status from the Status Line: icon, word and colour together.",
+      "Do use the Verdict Badge once per row and once per report, with the reasons listed beneath it in the report.",
+      "Do put every effect in a report on the shared ±60 axis, with ticks at ±30 and zero at centre.",
+      "Do show absence explicitly: a dashed axis, \"нет замеров\", \"—\", \"Не измерено\".",
+      "Do word a clean scan as what was observed (\"Находок нет\"), and keep coverage or its limit next to it.",
+      "Do set measured values and identifiers in JetBrains Mono.",
+      "Do separate surfaces with tone and 1px borders, and answer hover with border or tone.",
+      "Do keep catalog rows horizontal in the order identity, metrics, verdict."
+    ],
+    "donts": [
+      "Don't use a marketplace card: no image, no price, no buy button.",
+      "Don't use red, amber or green for branding, emphasis, interface errors, or filter chips.",
+      "Don't add a second accent, or put blue on a measurement or result.",
+      "Don't signal status with colour alone, or with an icon alone.",
+      "Don't add a badge for anything other than the verdict.",
+      "Don't rescale an effect axis per row, or draw an interval or point where nothing was measured.",
+      "Don't drop the effect slot or a report section because nothing was measured, and never show a missing value as zero.",
+      "Don't add shadows.",
+      "Don't use dashed strokes as decoration."
+    ]
+  }
+}
