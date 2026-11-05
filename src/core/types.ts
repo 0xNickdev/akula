@@ -72,6 +72,10 @@ export interface ScanResult {
   findings: Finding[];
   permissions: Permissions;
   coverage: { scanned: number; total: number; skipped: string[] };
+  /** Code blocks and scripts analysed by the deep engine. */
+  codeUnits?: number;
+  dependencies?: number;
+  osv?: "checked" | "skipped" | "failed";
 }
 
 export type EffectVerdict = "improves" | "harms" | "no_effect" | "inconclusive";

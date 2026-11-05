@@ -27,7 +27,7 @@ export function saveVersion(d: Database.Database, b: SkillBundle): { skillId: nu
     const key = sourceKey(b);
     let skill = d.prepare("SELECT id, slug FROM skills WHERE source_key = ?").get(key) as { id: number; slug: string } | undefined;
     if (!skill) {
-      const slug = `${slugify(b.name)}-${randomBytes(4).toString("hex")}`;
+      const slug = `${slugify(b.name)}-${randomBytes(12).toString("hex")}`;
       const r = d.prepare(`INSERT INTO skills (slug, source_key, name, description, author, source_url, created_at, updated_at) VALUES (?,?,?,?,?,?,?,?)`)
         .run(slug, key, b.name, b.description, b.author, b.source.url ?? null, now(), now());
       skill = { id: Number(r.lastInsertRowid), slug };

@@ -40,6 +40,7 @@ const CHECKS = [
 const FOOT = [
   { t: "Product", l: [["Catalog", "/catalog"], ["Check a skill", "/submit"]] },
   { t: "Learn", l: [["Methodology", "/methodology"], ["Set it up", "/#setup"]] },
+  { t: "Legal", l: [["Terms", "/terms"], ["Privacy", "/privacy"]] },
 ];
 
 export default function Home() {
@@ -82,7 +83,7 @@ export default function Home() {
         <div className="cta">
           <div>
             <h2 id="cta-title">Bring your skill.</h2>
-            <p>A static report takes seconds, stays on a private link and runs none of your code.</p>
+            <p>A static report takes seconds, stays on an unlisted link and runs none of your code.</p>
             <div className="cta-actions">
               <Link className="button button-primary" href="/submit">Check a skill</Link>
               <Link className="button" href="/catalog">Browse catalog</Link>

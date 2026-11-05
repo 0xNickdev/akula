@@ -3,11 +3,11 @@ import { readFileSync } from "node:fs";
 import { randomUUID } from "node:crypto";
 import { db } from "@/db";
 import { bundleFromRepo, fetchRepo, findSkills, parseGithubUrl } from "@/core/ingest/github";
-import { scanBundle } from "@/core/scan/scan";
+import { deepScan } from "@/core/scan/deep";
 import { configuredModelIds } from "@/core/eval/models";
 import { createSandbox } from "@/core/eval/sandbox";
 import { SuiteSchema } from "@/core/eval/suite";
-import { getSkill, enqueue, refreshReport, saveScan, saveSuite, saveVersion, setPublished } from "@/db/repo";
+import { bundleOf, getSkill, enqueue, refreshReport, saveScan, saveSuite, saveVersion, setPublished } from "@/db/repo";
 
 const SEED: { url: string; only?: string[] }[] = [
   { url: "https://github.com/anthropics/skills", only: ["skills/frontend-design/SKILL.md", "skills/pdf/SKILL.md", "skills/docx/SKILL.md", "skills/xlsx/SKILL.md", "skills/pptx/SKILL.md", "skills/skill-creator/SKILL.md", "skills/webapp-testing/SKILL.md", "skills/mcp-builder/SKILL.md", "skills/canvas-design/SKILL.md", "skills/brand-guidelines/SKILL.md"] },
@@ -34,7 +34,7 @@ async function addRepo(url: string, only?: string[]) {
   for (const path of picked) {
     const bundle = bundleFromRepo(ref, archive, path);
     const v = saveVersion(d, bundle);
-    const scan = scanBundle(bundle);
+    const scan = await deepScan(bundle);
     saveScan(d, v.versionId, scan);
     refreshReport(d, v.versionId);
     setPublished(d, v.slug, true);
@@ -52,6 +52,16 @@ async function main() {
       }
       break;
     case "add": await addRepo(args[0]!); break;
+    case "rescan": {
+      const d = db();
+      const rows = d.prepare("SELECT latest_version_id v FROM skills WHERE latest_version_id IS NOT NULL").all() as { v: number }[];
+      for (const { v } of rows) {
+        saveScan(d, v, await deepScan(bundleOf(d, v)));
+        refreshReport(d, v);
+      }
+      console.log(`Rescanned: ${rows.length}`);
+      break;
+    }
     case "publish": case "unpublish":
       console.log(setPublished(db(), args[0]!, cmd === "publish") ? "done" : "not found");
       break;

@@ -90,6 +90,8 @@ export default async function ReportPage({ params }: Params) {
         <p className="section-note">
           Files checked: {sec.coverage.scanned} of {sec.coverage.total}.
           {sec.coverage.skipped.length > 0 && ` Not read: ${sec.coverage.skipped.length}.`}
+          {sec.codeUnits !== undefined && ` Code blocks and scripts analysed: ${sec.codeUnits}.`}
+          {sec.dependencies ? ` Dependencies: ${sec.dependencies}${sec.osv === "checked" ? ", checked against OSV." : sec.osv === "failed" ? ", OSV lookup failed." : "."}` : ""}
           {sec.status !== "fail" && " Static analysis does not guarantee safety: it finds only known techniques."}
         </p>
         {sec.findings.length > 0 && <div className="findings">{sec.findings.map((f, i) => <FindingItem key={`${f.rule}-${i}`} f={f} />)}</div>}

@@ -39,7 +39,7 @@ describe("catalog", () => {
   });
   it("gives each upload an unguessable slug", () => {
     const d = openDb(":memory:");
-    expect(add(d, "a").slug).toMatch(/^demo-[0-9a-f]{8}$/);
+    expect(add(d, "a").slug).toMatch(/^demo-[0-9a-f]{24}$/);
     expect(getSkill(d, "demo")).toBeNull();
   });
 });

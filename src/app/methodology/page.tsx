@@ -9,11 +9,24 @@ export default function Methodology() {
       <p className="lede">What each metric means and what it does not guarantee.</p>
 
       <h2>Security</h2>
-      <p>The scanner reads every text file in the bundle and runs nothing. It looks for prompt injection, hidden text, code downloaded from the network, secret reading, persistence on the system, and tampering with agent settings. Base64 content is decoded and checked separately.</p>
-      <p>If a file cannot be read, this is shown in the report: an unreadable file cannot produce a clean result. Attack quotes inside code examples get a lower severity.</p>
-      <p><b>Limitation.</b> Static analysis finds only known techniques. The rules were tested on our own test attacks and on public skills, but not on a large set of real malicious samples. A status of "No findings" does not mean the skill is safe.</p>
+      <p>The scanner never runs a skill. It reads every text file and works in layers:</p>
+      <ul>
+        <li><b>Code extraction.</b> Code blocks inside documents are analysed like scripts, since malicious skills often hide code there.</li>
+        <li><b>Data flow.</b> Python and JavaScript are parsed into syntax trees. Akula follows values through variables and functions, from secrets to network calls and from downloads or decryption to execution. Shell scripts get a line-level version of this.</li>
+        <li><b>Whole-package behaviour.</b> Capabilities are combined across files and compared with what the description promises.</li>
+        <li><b>Dependencies.</b> Manifests and install commands are checked for typosquats, install hooks and unpinned sources, then against OSV.dev, including its list of known malicious packages.</li>
+        <li><b>Instructions.</b> Prose is checked for fake prerequisites, requests to move secrets, stealth, and false authority.</li>
+        <li><b>Patterns.</b> Hidden Unicode, decoded base64, secrets, risky URLs, persistence and destructive commands.</li>
+      </ul>
+      <p>If a file cannot be read or analysed, that appears in the report: an unread file can never produce a clean result.</p>
 
-      <p><b>Low risk</b> means only minor issues were found, for example a browser launched without a sandbox. Such findings are shown in the report but do not change the recommendation.</p>
+      <h3>Measured detection</h3>
+      <p>We test the scanner on public labelled data. On a held-out sample of the <a href="https://github.com/lxyeternal/MalSkillBench">MalSkillBench</a> corpus that was not used for tuning (400 malicious and 400 benign skills):</p>
+      <ul>
+        <li>67.3% of malicious skills were flagged, 28.7% of them as critical failures.</li>
+        <li>2.0% of benign skills were wrongly marked as failing, and 18.8% got at least a warning.</li>
+      </ul>
+      <p><b>About a third of malicious skills in that sample got no warning.</b> The main gap is subtle prompt injection written as ordinary prose, which patterns and code analysis cannot judge. A model-based reviewer for this class is planned and not active yet. So &quot;No findings&quot; does not mean a skill is safe, and a warning does not mean it is malicious.</p>
 
       <h2>Measured effect</h2>
       <p>The agent solves the same tasks in two modes: with the skill and without it. The skill is attached the way real agents do it: only the name and description are in context, and the agent opens the full text itself. This also shows whether the skill gets activated.</p>

@@ -28,6 +28,9 @@ const procs = [
   spawn("npx", ["next", "start", "-H", "0.0.0.0", "-p", port], { stdio: "inherit" }),
   spawn("npx", ["tsx", "src/worker/main.ts"], { stdio: "inherit" }),
 ];
+// Reports follow the current scanner. This runs beside the site and never blocks it.
+spawn("npx", ["tsx", "src/cli/main.ts", "rescan"], { stdio: "inherit" });
+
 const stop = (code) => { procs.forEach((p) => p.kill("SIGTERM")); process.exit(code); };
 procs.forEach((p) => p.on("exit", (code) => stop(code ?? 1)));
 process.on("SIGTERM", () => stop(0));

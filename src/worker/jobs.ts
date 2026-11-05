@@ -1,7 +1,7 @@
 import type Database from "better-sqlite3";
 import { bundleFromUpload, IngestError } from "@/core/ingest/bundle";
 import { bundleFromRepo, fetchRepo, findSkills, parseGithubUrl } from "@/core/ingest/github";
-import { scanBundle } from "@/core/scan/scan";
+import { deepScan } from "@/core/scan/deep";
 import { configuredModelIds, createClient } from "@/core/eval/models";
 import { createSandbox } from "@/core/eval/sandbox";
 import { generateSuite } from "@/core/eval/generate";
@@ -14,16 +14,16 @@ export type IngestPayload =
   | { kind: "github"; url: string; path?: string }
   | { kind: "upload"; files: { path: string; content: string }[] };
 
-function store(d: Database.Database, bundle: SkillBundle) {
+async function store(d: Database.Database, bundle: SkillBundle) {
   const v = saveVersion(d, bundle);
-  saveScan(d, v.versionId, scanBundle(bundle));
+  saveScan(d, v.versionId, await deepScan(bundle));
   refreshReport(d, v.versionId);
   return v;
 }
 
 export async function ingest(d: Database.Database, job: Job) {
   const p = JSON.parse(job.payload) as IngestPayload;
-  if (p.kind === "upload") return { slug: store(d, bundleFromUpload(p.files)).slug };
+  if (p.kind === "upload") return { slug: (await store(d, bundleFromUpload(p.files))).slug };
 
   jobProgress(d, job.id, "Downloading repository");
   const ref = parseGithubUrl(p.url);
@@ -32,7 +32,7 @@ export async function ingest(d: Database.Database, job: Job) {
   if (found.length === 0) throw new IngestError("No SKILL.md found in the repository");
   if (found.length > 1 && !p.path) return { candidates: found.slice(0, 100) };
   jobProgress(d, job.id, "Checking files");
-  return { slug: store(d, bundleFromRepo(ref, archive, found[0]!)).slug };
+  return { slug: (await store(d, bundleFromRepo(ref, archive, found[0]!))).slug };
 }
 
 export interface EvalPayload { versionId: number; skillId: number; reps?: number; models?: string[] }
