@@ -2,26 +2,39 @@
 
 import { useEffect, useRef } from "react";
 import Link from "next/link";
-import { Fin } from "@/components/Fin";
+import { Fin, FIN_H, FIN_PATH, FIN_W } from "@/components/Fin";
 
 const BARS = 11;
 const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
 const clamp = (x: number, a = 0, b = 1) => Math.min(b, Math.max(a, x));
 
-/** A dorsal fin in ordered dither, drawn at low resolution and scaled up with hard pixels. */
-function drawFin(ctx: CanvasRenderingContext2D, p: number, color: string) {
-  const { width: w, height: h } = ctx.canvas;
-  ctx.clearRect(0, 0, w, h);
+type Mask = { w: number; h: number; data: Uint8ClampedArray };
+
+/** Rasterises the logo silhouette once, so the moving fin is always the same shape as the logo. */
+function finMask(height: number): Mask {
+  const h = Math.round(height), w = Math.round((height * FIN_W) / FIN_H);
+  const c = document.createElement("canvas");
+  c.width = w; c.height = h;
+  const x = c.getContext("2d")!;
+  x.scale(w / FIN_W, h / FIN_H);
+  x.fill(new Path2D(FIN_PATH));
+  return { w, h, data: x.getImageData(0, 0, w, h).data };
+}
+
+/** The fin in ordered dither. It crosses the whole screen, right edge to left edge, riding the bottom like a waterline. */
+function drawFin(ctx: CanvasRenderingContext2D, mask: Mask, p: number, color: string) {
+  const { width: W, height: H } = ctx.canvas;
+  ctx.clearRect(0, 0, W, H);
   ctx.fillStyle = color;
-  const cx = w * (0.98 - p * 0.72), base = h * 0.92;
-  for (let y = 0; y < h; y += 1) {
-    for (let x = 0; x < w; x += 1) {
-      const u = (x - cx) / (h * 0.72), v = (base - y) / (h * 0.8);
-      if (v < 0 || v > 1) continue;
-      const back = -0.95 + v * 0.9 + v * v * 0.5, front = 0.42 - v * 0.05 - Math.pow(v, 3) * 0.12;
-      if (u < back || u > front) continue;
-      const shade = clamp(0.9 - (u - back) / (front - back) * 0.72 + Math.sin(y * 0.13 + p * 16) * 0.07);
-      if (shade * 16 > BAYER[(y % 4) * 4 + (x % 4)]!) ctx.fillRect(x, y, 1, 1);
+  const ox = Math.round(W + 4 - p * (W + mask.w + 8)), oy = H - mask.h;
+  for (let y = 0; y < mask.h; y++) {
+    for (let x = 0; x < mask.w; x++) {
+      if (mask.data[(y * mask.w + x) * 4 + 3]! < 128) continue;
+      const px = ox + x, py = oy + y;
+      if (px < 0 || px >= W) continue;
+      // Dense along the leading edge, thinning toward the trailing edge.
+      const shade = clamp(0.98 - (x / mask.w) * 0.62 + Math.sin(py * 0.13 + p * 16) * 0.05);
+      if (shade * 16 > BAYER[(py % 4) * 4 + (px % 4)]!) ctx.fillRect(px, py, 1, 1);
     }
   }
 }
@@ -34,6 +47,7 @@ export function ScrollStory() {
     const el = root.current, cv = canvas.current;
     if (!el || !cv || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
     const ctx = cv.getContext("2d")!;
+    const mask = finMask(cv.height * 0.9);
     const frames = [...el.querySelectorAll<HTMLElement>("[data-frame]")];
     const bars = [...el.querySelectorAll<HTMLElement>(".story-bar")];
     let raf = 0, last = -1;
@@ -64,7 +78,7 @@ export function ScrollStory() {
         const drift = Math.sin(p * 14 + i * 1.7) * 2.6;
         b.style.transform = `translate3d(calc(${home + drift}vw - 50%), 0, 0) scaleY(${1 - open})`;
       });
-      drawFin(ctx, p, getComputedStyle(el).getPropertyValue("--dither").trim() || "#8fb3ff");
+      drawFin(ctx, mask, p, getComputedStyle(el).getPropertyValue("--dither").trim() || "#8fb3ff");
     };
     const onScroll = () => { raf ||= requestAnimationFrame(render); };
     addEventListener("scroll", onScroll, { passive: true });
@@ -106,7 +120,7 @@ export function ScrollStory() {
           <p className="story-note">Change a single file and the old numbers stop applying.</p>
         </div>
         <div className="story-frame story-end" data-frame data-i="4">
-          <p className="story-logo"><Fin size={120} /> AKULA</p>
+          <p className="story-logo"><Fin size={160} /> AKULA</p>
           <div className="story-cta">
             <Link className="button button-primary" href="/submit">Check a skill</Link>
             <Link className="button" href="/methodology">Read the methodology</Link>
