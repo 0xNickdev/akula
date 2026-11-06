@@ -13,6 +13,10 @@ export interface BundleFile {
   binary: boolean;
   oversize: boolean;
   symlink?: string;
+  /** What the first bytes say the file really is, whatever its name claims. */
+  magic?: "zip" | "elf" | "pe" | "macho";
+  /** Text recovered from inside an archive or from bytecode. Scanned, never written to disk. */
+  inner?: { path: string; content: string }[];
 }
 
 export interface SkillSource {
@@ -81,7 +85,7 @@ export interface ScanResult {
   riskScore?: number;
   capabilities?: string[];
   artifacts?: string[];
-  llm?: { status: "done" | "failed"; verdict: "malicious" | "benign" | "none"; flagged: string[] };
+  llm?: { status: "done" | "failed" | "refused"; verdict: "malicious" | "benign" | "none"; flagged: string[]; fallback?: string; partial?: boolean };
   detonation?: { ran: number; sandbox: string };
 }
 

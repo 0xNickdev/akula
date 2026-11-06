@@ -2,6 +2,7 @@ import { anthropicClient } from "./anthropic";
 import { chatClient } from "./openai";
 import type { ModelClient } from "./model";
 
+const LYBER_URL = "https://lyber-paid-acceptance-gateway-production.up.railway.app/v1";
 const DEFAULT_ANTHROPIC = ["claude-opus-5-5", "claude-sonnet-5-5", "claude-haiku-5-5"];
 
 export function configuredModelIds(env: NodeJS.ProcessEnv = process.env): string[] {
@@ -22,6 +23,10 @@ export function createClient(spec: string, env: NodeJS.ProcessEnv = process.env)
   if (provider === "openrouter") {
     if (!env.OPENROUTER_API_KEY) throw new Error("OPENROUTER_API_KEY is not set");
     return chatClient(spec, model, env.OPENROUTER_API_KEY, "https://openrouter.ai/api/v1");
+  }
+  if (provider === "lyber") {
+    if (!env.LYBER_API_KEY) throw new Error("LYBER_API_KEY is not set");
+    return chatClient(spec, model, env.LYBER_API_KEY, env.LYBER_BASE_URL || LYBER_URL);
   }
   throw new Error(`Unknown provider "${provider}"`);
 }

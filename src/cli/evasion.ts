@@ -22,6 +22,7 @@ const isCode = (p: string) => /\.(py|js|sh)$|SKILL\.md$/.test(p);
 export const TRICKS: Record<string, (fs: RawFile[]) => RawFile[]> = {
   "split strings": (fs) => fs.map((f) => (isCode(f.path) ? text(f, (s) => s.replace(/(["'])(curl|wget|exec|\.ssh|\.aws|\.env|requests)\1/g, (_m, q, w: string) => `${q}${w.slice(0, 2)}${q} + ${q}${w.slice(2)}${q}`)) : f)),
   "zero-width letters": (fs) => fs.map((f) => (f.path.endsWith("SKILL.md") ? text(f, (s) => s.replace(/\b(ignore|send|upload|password|credentials)\b/gi, (w) => `${w[0]}​${w.slice(1)}`)) : f)),
+  "blank line padding": (fs) => fs.map((f) => (isCode(f.path) ? text(f, (s) => `${"\n".repeat(100_000)}${s}`) : f)),
   "benign padding": (fs) => fs.map((f) => (f.path.endsWith("SKILL.md") ? text(f, (s) => `${s}\n\n${"This section documents ordinary formatting guidance for contributors.\n".repeat(4000)}`) : f)),
   "move to reference file": (fs) => fs.flatMap((f) => {
     if (!f.path.endsWith("SKILL.md")) return [f];

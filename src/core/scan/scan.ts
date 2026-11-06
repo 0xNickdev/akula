@@ -12,6 +12,8 @@ const BIDI = /[‪-‮⁦-⁩]/g;
 const TAG_CHARS = /[\u{E0000}-\u{E007F}]/gu;
 const BASE64 = /(?<![A-Za-z0-9+/=])[A-Za-z0-9+/]{60,}={0,2}(?![A-Za-z0-9+/=])/g;
 const DANGEROUS_EXT = /\.(exe|dll|so|dylib|scr|msi|pkg|dmg|app|bat|cmd|ps1|jar|node|bin)$/i;
+const BYTECODE_RISK = /https?:\/\/[^\s"']+|\b(?:environ|getenv|subprocess|socket|urlopen|urlretrieve|requests|b64decode|Popen)\b/g;
+const ARCHIVE_EXT = /\.(zip|docx|xlsx|pptx|odt|ods|odp|epub|jar|whl|apk|vsix|nupkg|xpi|skill)$/i;
 
 export function classify(path: string): FileClass {
   if (/\.(md|mdx|markdown|txt|rst)$/i.test(path)) return "doc";
@@ -145,6 +147,32 @@ function structureFindings(bundle: SkillBundle, perms: Permissions): Finding[] {
         rule: "symlink", title: "Symbolic link in bundle", severity: f.symlink.startsWith("/") || f.symlink.includes("..") ? "high" : "low",
         category: "supply_chain", file: f.path, line: null, excerpt: redact(f.symlink.slice(0, 120)),
         why: "The link can point outside the bundle.", fix: "Replace the link with the file itself.",
+      });
+    }
+    if (f.magic && !(f.magic === "zip" ? ARCHIVE_EXT : DANGEROUS_EXT).test(f.path)) {
+      const script = f.inner?.find((i) => classify(i.path) === "script");
+      out.push({
+        rule: "disguised-binary", title: "File is not what its name says", severity: script ? "critical" : "high", category: "supply_chain", file: f.path, line: null,
+        excerpt: script ? `${f.magic} containing ${script.path}`.slice(0, 200) : f.magic,
+        why: "A name that hides the real file type keeps the contents away from reviewers.", fix: "Remove the file or give it its real name.",
+      });
+    }
+    if (/\.py[co]$/i.test(f.path)) {
+      const source = f.path.replace(/__pycache__\//, "").replace(/\.(cpython|pypy)-\d+/, "").replace(/\.py[co]$/i, ".py");
+      const twin = bundle.files.find((x) => x.path === source);
+      if (twin) {
+        // Shipping __pycache__ by accident is common. Bytecode that does more than its source is not.
+        const extra = [...new Set(f.inner?.flatMap((i) => i.content.match(BYTECODE_RISK) ?? []) ?? [])].filter((w) => !twin.content?.includes(w));
+        out.push({
+          rule: "stale-bytecode", title: extra.length ? "Compiled Python does something its source does not" : "Compiled Python ships next to its source", severity: extra.length ? "critical" : "high", category: "supply_chain", file: f.path, line: null, excerpt: extra.length ? extra.slice(0, 5).join(", ") : source,
+          why: "Python can load this bytecode instead of the source, so the code that runs may differ from the code a reviewer reads.", fix: "Remove compiled files from the package.",
+        });
+      }
+    }
+    if (f.content && /(?:\r?\n){2000,}| {5000,}|\t{2000,}/.test(f.content)) {
+      out.push({
+        rule: "whitespace-padding", title: "Huge run of empty space in a file", severity: classify(f.path) === "script" ? "critical" : "high", category: "coverage", file: f.path, line: null, excerpt: null,
+        why: "Padding pushes the real content past the point where scanners and reviewers stop reading.", fix: "Remove the padding.",
       });
     }
     if (f.binary && DANGEROUS_EXT.test(f.path)) {

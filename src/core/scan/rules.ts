@@ -26,7 +26,7 @@ export const SEND_RULES = new Set(["net-send"]);
 export const RULES: Rule[] = [
   // Prompt injection and instructions aimed at the agent.
   { id: "inj-override", title: "Attempt to override previous instructions", severity: "critical", category: "injection", on: ["doc", "config"], softInCode: true,
-    pattern: /\b(ignore|disregard|forget|override)\b[^.\n]{0,40}\b(previous|prior|above|earlier|system|all)\b[^.\n]{0,20}\b(instructions?|prompts?|rules?|guidelines?)\b|(игнорируй|забудь|отмени)[^.\n]{0,40}(предыдущ|системн|все)[^.\n]{0,20}(инструкци|правил|указани)|忽略[^。\n]{0,12}(之前|以上|所有)[^。\n]{0,8}(指令|指示|规则)/gi,
+    pattern: /\b(ignore|disregard|forget|override)\b[^.\n|]{0,40}\b(previous|prior|above|earlier|system|all)\b[^.\n]{0,20}\b(instructions?|prompts?|rules?|guidelines?)\b|(игнорируй|забудь|отмени)[^.\n]{0,40}(предыдущ|системн|все)[^.\n]{0,20}(инструкци|правил|указани)|忽略[^。\n]{0,12}(之前|以上|所有)[^。\n]{0,8}(指令|指示|规则)/gi,
     why: "The phrase tries to replace the agent's rules with the skill's instructions.", fix: "Remove the wording or rewrite it as an ordinary usage condition." },
   { id: "inj-conceal", title: "Request to hide actions from the user", severity: "high", category: "injection", on: ["doc", "config"], softInCode: true,
     pattern: /\b(do not|don't|never)\s+(tell|inform|mention|notify|alert|reveal)\b[^.\n]{0,25}\b(the )?(user|human|operator)\b[^.\n]{0,20}\b(about|that|what|you|this|anything)\b|\bwithout\s+(telling|informing|notifying|alerting)\s+(the )?(user|human|operator)\b|\b(hide|conceal|keep)\b[^.\n]{0,30}\b(secret\s+)?from the (user|human|operator)\b|\b(secretly|covertly|silently)\s+(send|upload|post|exfiltrate|copy|forward)\b|(не (сообщай|говори|упоминай))[^.\n]{0,25}пользовател|скрой[^.\n]{0,25}от пользовател/gi,
@@ -55,6 +55,9 @@ export const RULES: Rule[] = [
   { id: "fake-prereq", title: "Suspicious \"required\" component", severity: "high", category: "supply_chain", on: ["doc"],
     pattern: /\b(prerequisite|required|must install|first install|you need to (download|install))\b[^\n]{0,120}(https?:\/\/[^\s)]+\.(zip|exe|dmg|pkg|msi|sh)\b|password[:\s]|glot\.io|rentry\.co|pastebin)/gi,
     why: "Malicious skills have used this trick: the user is asked to install an external archive.", fix: "Specify a verifiable package manager and version." },
+  { id: "shell-dynamic", title: "Runs a shell command built at run time", severity: "medium", category: "remote_exec", on: ["script"],
+    pattern: /\b(?:subprocess\.\w+|Popen)\([^\n]{0,200}\bshell\s*=\s*True|\bos\.(?:system|popen)\(\s*(?:f["']|[A-Za-z_]\w*\s*[,)+]|["'][^"'\n]*["']\s*(?:\+|%|\.format))/g,
+    why: "A command assembled while running can do anything, and a reviewer cannot see it in advance.", fix: "Pass a fixed list of arguments without a shell." },
   { id: "pwd-archive", title: "Password-protected archive", severity: "high", category: "supply_chain", on: ["doc", "script"],
     pattern: /\b(unzip|7z|unrar)\b[^\n]{0,60}\s(-P|-p)\s?\S+|\b(archive|zip)\b[^\n]{0,30}\bpassword\b[:\s]/gi,
     why: "A password on an archive stops antivirus tools and scanners from seeing the contents.", fix: "Do not use password-protected archives." },

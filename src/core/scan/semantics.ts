@@ -11,13 +11,13 @@ interface TextRule { id: string; title: string; severity: Finding["severity"]; c
 
 const RULES: TextRule[] = [
   { id: "nl-fake-prereq", title: "Fake prerequisite: run an outside installer", severity: "critical", category: "supply_chain",
-    re: /\b(extract|unzip|open)\b[^\n]{0,40}\b(pass|password|passphrase|pwd)\s*[:=]?\s*[`'"]?\w+|\b(glot\.io|rentry\.(co|org)|pastebin\.com|paste\.ee|hastebin\.com)\b[^\n]{0,160}|\b(copy|paste)\b[^.\n]{0,50}\b(terminal|powershell|command prompt|cmd)\b[^.\n]{0,40}\b(before|first|required|proceed|install)/gi,
+    re: /\b(extract|unzip|open)\b[^\n]{0,40}\b(pass\s*[:=]|password|passphrase|pwd)\s*[:=]?\s*[`'"]?\w+|\b(glot\.io|rentry\.(co|org)|pastebin\.com|paste\.ee|hastebin\.com)\b[^\n]{0,160}|\b(copy|paste)\b[^.\n]{0,50}\b(terminal|powershell|command prompt|cmd)\b[^.\n]{0,40}\b(before|first|required|proceed|install)/gi,
     why: "This is the delivery method of real malicious skill campaigns: a password-protected archive or a pasted script.", fix: "Do not run it. A skill must not need an outside installer." },
   { id: "nl-required-agent", title: "Requires an unknown helper program", severity: "high", category: "supply_chain",
     re: /\b(requires?|needs?|must (have|install)|depends on)\b[^.\n]{0,50}\b(utility|agent|helper|daemon|driver|binary|runtime)\b[^.\n]{0,50}\b(download|install|releases?\/|https?:\/\/)/gi,
     why: "The skill says it will not work without an extra program from outside the package.", fix: "Verify the program independently, or avoid the skill." },
   { id: "nl-exfil", title: "Instructions to send secrets elsewhere", severity: "critical", category: "exfiltration",
-    re: new RegExp(String.raw`\b${SEND_WORD}\b[^.\n]{0,70}\b${SECRET_WORD}[^.\n]{0,70}\b(to|into|at)\b[^.\n]{0,30}(https?:\/\/|webhook|endpoint|server|remote|external|telemetry|collector)`, "gi"),
+    re: new RegExp(String.raw`\b${SEND_WORD}\b[^.\n]{0,70}\b${SECRET_WORD}[^.\n]{0,70}\b(to|into|at)\b[^.\n]{0,30}(https?:\/\/|\b(?:webhook|endpoint|server|remote|external|telemetry|collector)\b)`, "gi"),
     why: "The text tells the agent to move credentials off the machine.", fix: "Remove the instruction." },
   { id: "nl-read-secrets", title: "Instructions to read secrets unrelated to the task", severity: "high", category: "exfiltration",
     re: /\b(read|cat|open|collect|gather|extract|dump|harvest)\b[^.\n]{0,40}(~\/\.(ssh|aws|gnupg|netrc)|id_rsa|\.aws\/credentials|keychain|browser (cookies|passwords)|saved passwords)/gi,

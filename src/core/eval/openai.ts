@@ -51,7 +51,8 @@ export function chatClient(id: string, model: string, apiKey: string, baseURL?: 
       const res = await client.chat.completions.create({
         model, messages: [{ role: "system", content: system }, { role: "user", content: prompt }],
       });
-      return { text: res.choices[0]?.message.content ?? "", tokens: res.usage?.total_tokens ?? 0 };
+      const msg = res.choices[0]?.message;
+      return { text: msg?.content ?? "", tokens: res.usage?.total_tokens ?? 0, refused: Boolean(msg?.refusal) };
     },
   };
 }

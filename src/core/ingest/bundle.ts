@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 import { parse as parseYaml } from "yaml";
 import type { BundleFile, SkillBundle, SkillSource } from "../types";
+import { magicOf, printableStrings, readZip } from "./archive";
 
 export const LIMITS = {
   maxFiles: 400,
@@ -51,6 +52,8 @@ export function parseFrontmatter(text: string): { data: Record<string, unknown>;
 function toBundleFile(f: RawFile): BundleFile {
   const oversize = f.data.length > LIMITS.maxFileBytes;
   const binary = isBinary(f.data);
+  const magic = magicOf(f.data);
+  const inner = oversize ? [] : magic === "zip" ? readZip(f.data) : /\.py[co]$/i.test(f.path) ? [{ path: "strings.txt", content: printableStrings(f.data) }] : [];
   return {
     path: f.path,
     size: f.data.length,
@@ -59,6 +62,8 @@ function toBundleFile(f: RawFile): BundleFile {
     binary,
     oversize,
     ...(f.symlink ? { symlink: f.symlink } : {}),
+    ...(magic ? { magic } : {}),
+    ...(inner.length ? { inner } : {}),
   };
 }
 

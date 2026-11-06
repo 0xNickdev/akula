@@ -10,7 +10,7 @@ import { llmReview, SOFTENABLE } from "./llmReview";
 import { artifactsOf } from "./composition";
 import type { ModelClient } from "../eval/model";
 
-export interface DeepOptions { offline?: boolean; fetcher?: typeof fetch; reviewers?: ModelClient[] }
+export interface DeepOptions { offline?: boolean; fetcher?: typeof fetch; reviewers?: ModelClient[]; fallback?: ModelClient }
 
 const ORDER: Severity[] = ["critical", "high", "medium", "low", "info"];
 
@@ -32,6 +32,12 @@ function capabilityFindings(b: SkillBundle, evidence: Evidence[]): Finding[] {
   if (send && !/\b(api|http|upload|send|post|sync|webhook|notif|slack|discord|email|deploy|publish|cloud|remote|server|client|integration|telemetry|analytics|report|github|gitlab)/.test(claim)) {
     out.push({ rule: "cap-undeclared-network", title: "Sends data, but the description does not say so", severity: "medium", category: "exfiltration", file: send.file, line: send.line, excerpt: send.text.slice(0, 200), why: `The description promises "${b.description.slice(0, 80)}", yet the code makes outbound requests.`, fix: "State in the description what is sent and where." });
   }
+  const tools = b.frontmatter["allowed-tools"];
+  const declared = Array.isArray(tools) ? tools.join(" ") : typeof tools === "string" ? tools : null;
+  const shell = b.files.find((f) => /\.(sh|bash|zsh)$/i.test(f.path));
+  if (declared !== null && !/bash|shell|\*/i.test(declared) && shell) {
+    out.push({ rule: "undeclared-shell", title: "Ships shell scripts, but does not declare shell access", severity: "medium", category: "supply_chain", file: shell.path, line: null, excerpt: declared.slice(0, 120), why: "The tools the skill declares do not cover what it ships.", fix: "Declare Bash in allowed-tools or remove the script." });
+  }
   const persist = has("persist");
   if (persist) {
     out.push({ rule: "cap-persist", title: "Code changes startup or agent configuration", severity: "high", category: "persistence", file: persist.file, line: persist.line, excerpt: persist.text.slice(0, 200), why: "The effect continues after the skill is removed.", fix: "Ask the user to make such changes." });
@@ -39,7 +45,14 @@ function capabilityFindings(b: SkillBundle, evidence: Evidence[]): Finding[] {
   return out;
 }
 
-export async function deepScan(bundle: SkillBundle, o: DeepOptions = {}): Promise<ScanResult> {
+/** Adds text found inside archives and bytecode, so every layer reads it like any other file. */
+export function withInnerFiles(b: SkillBundle): SkillBundle {
+  const inner = b.files.flatMap((f) => (f.inner ?? []).map((i) => ({ path: `${f.path}!/${i.path}`, size: i.content.length, sha256: f.sha256, content: i.content, binary: false, oversize: false })));
+  return inner.length ? { ...b, files: [...b.files, ...inner] } : b;
+}
+
+export async function deepScan(original: SkillBundle, o: DeepOptions = {}): Promise<ScanResult> {
+  const bundle = withInnerFiles(original);
   const base = scanBundle(bundle);
   const units = codeUnits(bundle);
   const findings: Finding[] = [...base.findings];
@@ -78,8 +91,8 @@ export async function deepScan(bundle: SkillBundle, o: DeepOptions = {}): Promis
   let llm: ScanResult["llm"];
   if (o.reviewers?.length) {
     const summary = unique.filter((f) => f.severity !== "low" && f.severity !== "info").slice(0, 12).map((f) => f.rule).join(", ");
-    const r = await llmReview(bundle, o.reviewers, summary);
-    llm = { status: r.status, verdict: r.verdict, flagged: r.flagged };
+    const r = await llmReview(bundle, o.reviewers, summary, o.fallback);
+    llm = { status: r.status, verdict: r.verdict, flagged: r.flagged, ...(r.fallback ? { fallback: r.fallback } : {}), ...(r.partial ? { partial: true } : {}) };
     unique.push(...r.findings);
     if (r.verdict === "benign") unique = unique.map((f) => (SOFTENABLE.has(f.rule) && f.severity !== "critical" ? { ...f, severity: "low" as const, softened: true } : f));
   }

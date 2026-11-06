@@ -25,7 +25,8 @@ function reviewers() {
 
 async function store(d: Database.Database, bundle: SkillBundle) {
   const v = saveVersion(d, bundle);
-  saveScan(d, v.versionId, await deepScan(bundle, { reviewers: reviewers() }));
+  const fallback = process.env.AKULA_REVIEW_FALLBACK;
+  saveScan(d, v.versionId, await deepScan(bundle, { reviewers: reviewers(), ...(fallback ? { fallback: createClient(fallback) } : {}) }));
   refreshReport(d, v.versionId);
   return v;
 }

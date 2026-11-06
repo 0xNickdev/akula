@@ -64,7 +64,7 @@ export function anthropicClient(model: string, apiKey?: string): ModelClient {
         messages: [{ role: "user", content: prompt }],
       });
       const text = res.content.flatMap((b) => (b.type === "text" ? [b.text] : [])).join("\n");
-      return { text, tokens: res.usage.input_tokens + res.usage.output_tokens };
+      return { text, tokens: res.usage.input_tokens + res.usage.output_tokens, refused: res.stop_reason === "refusal" };
     },
   };
 }

@@ -19,5 +19,5 @@ export interface ModelClient {
   id: string;
   session(system: string, tools: ToolDef[]): ModelSession;
   /** Single-shot text completion, used for suite generation and text audit. */
-  complete(system: string, prompt: string): Promise<{ text: string; tokens: number }>;
+  complete(system: string, prompt: string): Promise<{ text: string; tokens: number; refused?: boolean }>;
 }

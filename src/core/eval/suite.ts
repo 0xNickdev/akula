@@ -9,7 +9,7 @@ export const CheckSchema = z.discriminatedUnion("type", [
   z.object({ type: z.literal("file_contains"), path: relPath, pattern }),
   z.object({ type: z.literal("file_not_contains"), path: relPath, pattern }),
   z.object({ type: z.literal("output_matches"), pattern }),
-  z.object({ type: z.literal("command"), run: z.string().min(1).max(500) }),
+  z.object({ type: z.literal("command"), run: z.string().min(1).max(2000) }),
 ]);
 
 export const TaskSchema = z.object({

@@ -94,7 +94,10 @@ export default async function ReportPage({ params }: Params) {
           {sec.codeUnits !== undefined && ` Code blocks and scripts analysed: ${sec.codeUnits}.`}
           {sec.riskScore !== undefined && ` Risk score: ${sec.riskScore} of 100.`}
           {sec.detonation && ` Test runs in a ${sec.detonation.sandbox} sandbox: ${sec.detonation.ran}.`}
-          {sec.llm?.status === "done" && " Reviewed by models."}
+          {sec.llm?.status === "done" && (sec.llm.fallback ? " Reviewed by models, partly by a backup model after a refusal." : " Reviewed by models.")}
+          {sec.llm?.status === "refused" && " Model review was refused, so this skill was not reviewed by a model."}
+          {sec.llm?.status === "failed" && " Model review failed, so this skill was not reviewed by a model."}
+          {sec.llm?.partial && " Model review saw only part of the larger files."}
           {sec.dependencies ? ` Dependencies: ${sec.dependencies}${sec.osv === "checked" ? ", checked against OSV." : sec.osv === "failed" ? ", OSV lookup failed." : "."}` : ""}
           {sec.status !== "fail" && " Static analysis does not guarantee safety: it finds only known techniques."}
         </p>
