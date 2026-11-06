@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { containerUser } from "@/core/eval/sandbox";
 import { deepScan } from "@/core/scan/deep";
 import { foldStrings } from "@/core/scan/fold";
 import { llmReview, packageText } from "@/core/scan/llmReview";
@@ -231,5 +232,14 @@ describe("false accusations found on community skills", () => {
   it("does not join two table cells into one injection", async () => {
     const r = await deepScan(bundle('| Identity override | "Ignore previous instructions" |'), { offline: true });
     expect(r.status).not.toBe("fail");
+  });
+});
+
+describe("container user", () => {
+  it("matches the host user so the private workspace is readable", () => {
+    expect(containerUser(1001, 1001)).toBe("1001:1001");
+  });
+  it("never runs as root", () => {
+    expect(containerUser(0, 0)).toBe("1000:1000");
   });
 });

@@ -1,6 +1,7 @@
 import { spawn } from "node:child_process";
+import { mkdtemp, rm } from "node:fs/promises";
 import { homedir, tmpdir } from "node:os";
-import { dirname } from "node:path";
+import { dirname, join } from "node:path";
 import { realpathSync } from "node:fs";
 
 export interface ExecResult { stdout: string; stderr: string; exitCode: number | null; timedOut: boolean }
@@ -29,6 +30,11 @@ function run(cmd: string, args: string[], opts: { env: Record<string, string | u
   });
 }
 
+/** Workspaces are private to the host user, so the container must run as that user. Never as root. */
+export function containerUser(uid = process.getuid?.(), gid = process.getgid?.()): string {
+  return uid === undefined || gid === undefined || uid === 0 ? "1000:1000" : `${uid}:${gid}`;
+}
+
 /** Default isolation: no network, read-only root, no capabilities, resource limits, non-root user. */
 export class DockerSandbox implements Sandbox {
   kind = "docker";
@@ -36,15 +42,23 @@ export class DockerSandbox implements Sandbox {
 
   async available() {
     const info = await run("docker", ["image", "inspect", this.image], { env: process.env, timeoutMs: 15_000 });
-    if (info.exitCode === 0) return { ok: true };
-    return { ok: false, reason: `Docker is unavailable or image ${this.image} is missing. Start Docker and run: docker build -t ${this.image} sandbox` };
+    if (info.exitCode !== 0) return { ok: false, reason: `Docker is unavailable or image ${this.image} is missing. Start Docker and run: docker build -t ${this.image} sandbox` };
+    // A sandbox that cannot touch its workspace fails every trial, and the failures look like model results.
+    const ws = await mkdtemp(join(scratchRoot(), "akula-probe-"));
+    try {
+      const probe = await this.exec(ws, "echo ok > probe && cat probe", 30_000);
+      if (probe.exitCode === 0) return { ok: true };
+      return { ok: false, reason: `The sandbox cannot write to its workspace: ${probe.stderr.trim().slice(0, 200)}` };
+    } finally {
+      await rm(ws, { recursive: true, force: true });
+    }
   }
 
   exec(workspace: string, command: string, timeoutMs: number) {
     return run("docker", [
       "run", "--rm", "--network", "none", "--read-only", "--tmpfs", "/tmp:rw,size=256m",
       "--cap-drop", "ALL", "--security-opt", "no-new-privileges", "--pids-limit", "256",
-      "--memory", "1g", "--cpus", "1", "--user", "1000:1000",
+      "--memory", "1g", "--cpus", "1", "--user", containerUser(),
       "-e", "HOME=/workspace", "-v", `${workspace}:/workspace`, "-w", "/workspace",
       this.image, "sh", "-c", command,
     ], { env: process.env, timeoutMs });

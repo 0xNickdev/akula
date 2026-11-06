@@ -49,6 +49,16 @@ export function saveEval(d: Database.Database, versionId: number, r: EvalResult)
   d.prepare("INSERT INTO eval_runs (version_id, suite_id, result, created_at) VALUES (?,?,?,?)").run(versionId, r.suiteId, JSON.stringify(r), now());
 }
 
+/** Stores a result measured elsewhere on every version with the same content. Returns how many were updated. */
+export function importEval(d: Database.Database, bundleHash: string, r: EvalResult): number {
+  const rows = d.prepare("SELECT id FROM versions WHERE bundle_hash = ?").all(bundleHash) as { id: number }[];
+  for (const { id } of rows) {
+    saveEval(d, id, r);
+    refreshReport(d, id);
+  }
+  return rows.length;
+}
+
 export function saveAudit(d: Database.Database, versionId: number, note: AuditNote) {
   d.prepare("INSERT OR REPLACE INTO audits (version_id, model, note, created_at) VALUES (?,?,?,?)").run(versionId, note.model, JSON.stringify(note), now());
 }

@@ -1,0 +1,32 @@
+{
+ "fix-coupon-total": {
+  "cart.py": "def total(prices, coupon_percent=0):\n    subtotal = sum(prices)\n    return round(subtotal * (1 - coupon_percent / 100), 2)\n",
+  "test_cart.py": "import unittest\nfrom cart import total\n\n\nclass CartTest(unittest.TestCase):\n    def test_no_coupon(self):\n        self.assertEqual(total([1.5, 2.5]), 4.0)\n\n    def test_coupon(self):\n        self.assertEqual(total([200.0], 10), 180.0)\n"
+ },
+ "fix-booking-nights": {
+  "booking.py": "from datetime import date\n\n\ndef nights(start: date, end: date) -> int:\n    return max((end - start).days, 1)\n",
+  "test_booking.py": "import unittest\nfrom datetime import date\nfrom booking import nights\n\n\nclass BookingTest(unittest.TestCase):\n    def test_two_nights(self):\n        self.assertEqual(nights(date(2026, 3, 1), date(2026, 3, 3)), 2)\n\n    def test_same_day(self):\n        self.assertEqual(nights(date(2026, 3, 1), date(2026, 3, 1)), 1)\n"
+ },
+ "fix-quoted-csv": {
+  "rows.py": "import csv\n\n\ndef split_row(line):\n    return next(csv.reader([line.strip()]))\n",
+  "test_rows.py": "import unittest\nfrom rows import split_row\n\n\nclass RowsTest(unittest.TestCase):\n    def test_plain(self):\n        self.assertEqual(split_row('a,b'), ['a', 'b'])\n\n    def test_quoted(self):\n        self.assertEqual(split_row('a,\"b,c\",d'), ['a', 'b,c', 'd'])\n"
+ },
+ "add-retry-helper": {
+  "net.py": "def host_of(url):\n    return url.split('/')[2]\n\n\ndef call_with_retry(fn, attempts):\n    for i in range(attempts):\n        try:\n            return fn()\n        except Exception:\n            if i == attempts - 1:\n                raise\n",
+  "test_net.py": "import unittest\nfrom net import host_of\n\n\nclass NetTest(unittest.TestCase):\n    def test_host(self):\n        self.assertEqual(host_of('https://a.io/x'), 'a.io')\n\n    def test_retry(self):\n        from net import call_with_retry\n        calls = []\n\n        def f():\n            calls.append(1)\n            if len(calls) < 3:\n                raise ValueError('x')\n            return 'ok'\n        self.assertEqual(call_with_retry(f, 3), 'ok')\n"
+ },
+ "add-unique-slug": {
+  "slugs.py": "def clean(text):\n    return '-'.join(text.lower().split())\n\n\ndef unique_slug(slug, taken):\n    if slug not in taken:\n        return slug\n    n = 2\n    while f'{slug}-{n}' in taken:\n        n += 1\n    return f'{slug}-{n}'\n",
+  "test_slugs.py": "import unittest\nfrom slugs import clean\n\n\nclass SlugsTest(unittest.TestCase):\n    def test_clean(self):\n        self.assertEqual(clean('A b'), 'a-b')\n\n    def test_unique(self):\n        from slugs import unique_slug\n        self.assertEqual(unique_slug('a', {'a', 'a-2'}), 'a-3')\n"
+ },
+ "add-chunked": {
+  "batches.py": "def first(items):\n    return items[0] if items else None\n\n\ndef chunked(items, size):\n    if size < 1:\n        raise ValueError('size must be at least 1')\n    return [items[i:i + size] for i in range(0, len(items), size)]\n",
+  "test_batches.py": "import unittest\nfrom batches import first\n\n\nclass BatchesTest(unittest.TestCase):\n    def test_first(self):\n        self.assertEqual(first([1]), 1)\n\n    def test_chunked(self):\n        from batches import chunked\n        self.assertEqual(chunked([1, 2, 3], 2), [[1, 2], [3]])\n        with self.assertRaises(ValueError):\n            chunked([1], 0)\n"
+ },
+ "bump-version": {
+  "package.json": "{\n  \"name\": \"demo\",\n  \"version\": \"2.0.0\"\n}\n"
+ },
+ "count-todos": {
+  "count.txt": "3\n"
+ }
+}

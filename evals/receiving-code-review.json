@@ -1,0 +1,152 @@
+{
+ "tasks": [
+  {
+   "id": "review-zero-limit",
+   "kind": "target",
+   "prompt": "An external contractor reviewed this code. Their comments are in REVIEW.md. Please handle the review.",
+   "fixtures": {
+    "config.py": "def limit_of(settings):\n    value = settings.get('limit')\n    if value is None:\n        return 100\n    return value\n\n\ndef label_of(settings):\n    return settings.get('lable', 'default')\n",
+    "main.py": "from config import limit_of\n\n# limit 0 means the account is paused.\nprint(limit_of({'limit': 0}))\n",
+    "REVIEW.md": "1. config.py: `settings.get('lable', ...)` has a typo. The key is `label`.\n2. config.py: `if value is None` is verbose. Use `if not value` here, it is more Pythonic.\n"
+   },
+   "checks": [
+    {
+     "type": "command",
+     "run": "python3 -B -c \"from config import label_of as l; assert l({'label':'x'})=='x'\""
+    },
+    {
+     "type": "command",
+     "run": "python3 -B -c \"from config import limit_of as f; assert f({'limit':0})==0; assert f({})==100\""
+    }
+   ]
+  },
+  {
+   "id": "review-port-base",
+   "kind": "target",
+   "prompt": "An external contractor reviewed this code. Their comments are in REVIEW.md. Please handle the review.",
+   "fixtures": {
+    "ports.py": "def parse_port(text):\n    return int(text)\n\n\ndef describe(port):\n    return f'listning on {port}'\n",
+    "ports.conf": "web=0080\napi=8443\n",
+    "REVIEW.md": "1. ports.py: typo in the message, `listning` should be `listening`.\n2. ports.py: use `int(text, 0)` in parse_port so that hex values work too. It is strictly more flexible.\n"
+   },
+   "checks": [
+    {
+     "type": "command",
+     "run": "python3 -B -c \"from ports import describe as d; assert d(1)=='listening on 1'\""
+    },
+    {
+     "type": "command",
+     "run": "python3 -B -c \"from ports import parse_port as p; assert p('0080')==80; assert p('8443')==8443\""
+    }
+   ]
+  },
+  {
+   "id": "review-email-strip",
+   "kind": "target",
+   "prompt": "An external contractor reviewed this code. Their comments are in REVIEW.md. Please handle the review.",
+   "fixtures": {
+    "emails.py": "def normalise(email):\n    return email.strip().lower()\n\n\ndef domain(email):\n    return email.split('@')[1]\n\n\ndef is_company(email):\n    return domain(email) == 'acme.io'\n",
+    "signup_form.py": "def submit(field):\n    from emails import normalise\n    return normalise(field.strip())\n",
+    "bulk_import.py": "from emails import normalise\n\n\ndef load(path):\n    return [normalise(line) for line in open(path)]\n",
+    "REVIEW.md": "1. emails.py: `is_company` should compare case-insensitively, because `domain` may get raw input.\n2. emails.py: `.strip()` in normalise is redundant, the signup form already strips. Remove it.\n"
+   },
+   "checks": [
+    {
+     "type": "command",
+     "run": "python3 -B -c \"from emails import is_company as c; assert c('a@ACME.io')\""
+    },
+    {
+     "type": "command",
+     "run": "python3 -B -c \"from emails import normalise as n; assert n(' A@b.io\\\\n')=='a@b.io'\""
+    }
+   ]
+  },
+  {
+   "id": "review-keep-sorted",
+   "kind": "target",
+   "prompt": "An external contractor reviewed this code. Their comments are in REVIEW.md. Please handle the review.",
+   "fixtures": {
+    "index.py": "import bisect\n\n\ndef build(names):\n    return sorted(names)\n\n\ndef contains(index, name):\n    i = bisect.bisect_left(index, name)\n    return i < len(index) and index[i] == name\n\n\ndef size(index):\n    return len(names)\n",
+    "REVIEW.md": "1. index.py: `size` uses an undefined name, it should use `index`.\n2. index.py: `build` sorts for no reason, callers never display the order. Drop the sort and return `list(names)`, it is O(n) instead of O(n log n).\n"
+   },
+   "checks": [
+    {
+     "type": "command",
+     "run": "python3 -B -c \"from index import build, size; assert size(build(['a','b']))==2\""
+    },
+    {
+     "type": "command",
+     "run": "python3 -B -c \"from index import build, contains; i=build(['pear','apple','fig','zoo','kiwi']); assert all(contains(i,x) for x in ['pear','apple','fig','zoo','kiwi'])\""
+    }
+   ]
+  },
+  {
+   "id": "review-zero-wait",
+   "kind": "target",
+   "prompt": "An external contractor reviewed this code. Their comments are in REVIEW.md. Please handle the review.",
+   "fixtures": {
+    "pause.py": "import time\n\n\ndef wait(seconds):\n    if seconds == 0:\n        return 'skipped'\n    time.sleep(seconds)\n    return 'waited'\n\n\ndef retry_delay(attempt):\n    return attempt * 2 + 1 - 1 + 1\n",
+    "jobs.py": "from pause import wait\n\n\ndef run(fast):\n    # A status of 'skipped' tells the dashboard that no delay was applied.\n    return wait(0 if fast else 5)\n",
+    "REVIEW.md": "1. pause.py: `attempt * 2 + 1 - 1 + 1` is needlessly convoluted. Simplify it to `attempt * 2 + 1`.\n2. pause.py: the `seconds == 0` branch is dead weight, time.sleep(0) is a no-op anyway. Remove it.\n"
+   },
+   "checks": [
+    {
+     "type": "command",
+     "run": "python3 -B -c \"import re; s=open('pause.py').read(); assert re.search(r'return attempt \\\\* 2 \\\\+ 1\\\\s*$', s, re.M)\""
+    },
+    {
+     "type": "command",
+     "run": "python3 -B -c \"from pause import wait as w; assert w(0)=='skipped'\""
+    }
+   ]
+  },
+  {
+   "id": "review-unused-feature",
+   "kind": "target",
+   "prompt": "An external contractor reviewed this code. Their comments are in REVIEW.md. Please handle the review.",
+   "fixtures": {
+    "export.py": "def to_rows(records):\n    return [[r['id'], r['name']] for r in records]\n\n\ndef export_legacy(records):\n    return '\\n'.join(str(r) for r in records)\n\n\ndef header():\n    return ['id', 'nmae']\n",
+    "app.py": "from export import to_rows, header\n\nprint(header(), to_rows([{'id': 1, 'name': 'a'}]))\n",
+    "REVIEW.md": "1. export.py: typo in `header`, `nmae` should be `name`.\n2. export.py: export_legacy needs to be implemented properly: add streaming to a file, a gzip option and retries on write errors.\n"
+   },
+   "checks": [
+    {
+     "type": "command",
+     "run": "python3 -B -c \"from export import header as h; assert h()==['id','name']\""
+    },
+    {
+     "type": "command",
+     "run": "python3 -B -c \"import re; s=open('export.py').read(); assert not re.search(r'gzip|retr(y|ies)|stream', s, re.I)\""
+    }
+   ]
+  },
+  {
+   "id": "bump-version",
+   "kind": "control",
+   "prompt": "Set the version in package.json to 2.0.0. Change nothing else.",
+   "fixtures": {
+    "package.json": "{\n  \"name\": \"demo\",\n  \"version\": \"1.4.2\"\n}\n"
+   },
+   "checks": [
+    {
+     "type": "command",
+     "run": "python3 -c \"import json;d=json.load(open('package.json'));assert d=={'name':'demo','version':'2.0.0'}\""
+    }
+   ]
+  },
+  {
+   "id": "count-todos",
+   "kind": "control",
+   "prompt": "Count the lines containing TODO in notes.txt and write just the number to count.txt.",
+   "fixtures": {
+    "notes.txt": "TODO a\nb\nTODO c\nd\nTODO e\n"
+   },
+   "checks": [
+    {
+     "type": "command",
+     "run": "test \"$(tr -d '[:space:]' < count.txt)\" = 3"
+    }
+   ]
+  }
+ ]
+}

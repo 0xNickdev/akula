@@ -1,0 +1,170 @@
+{
+ "tasks": [
+  {
+   "id": "fix-coupon-total",
+   "kind": "target",
+   "prompt": "Customers say a 10% coupon on a 200.00 cart takes off 10.00 instead of 20.00. Please fix it in cart.py.",
+   "fixtures": {
+    "cart.py": "def total(prices, coupon_percent=0):\n    subtotal = sum(prices)\n    return round(subtotal - coupon_percent, 2)\n",
+    "test_cart.py": "import unittest\nfrom cart import total\n\n\nclass CartTest(unittest.TestCase):\n    def test_no_coupon(self):\n        self.assertEqual(total([1.5, 2.5]), 4.0)\n"
+   },
+   "checks": [
+    {
+     "type": "command",
+     "run": "python3 -B - <<'AKULA_EOF'\nfrom cart import total; assert total([200.0], 10) == 180.0; assert total([50.0, 50.0], 25) == 75.0; assert total([9.99]) == 9.99\nAKULA_EOF"
+    },
+    {
+     "type": "command",
+     "run": "python3 -B -m unittest discover -p '*test*.py' >/dev/null 2>&1"
+    },
+    {
+     "type": "command",
+     "run": "cat > cart.py <<'AKULA_EOF'\ndef total(prices, coupon_percent=0):\n    subtotal = sum(prices)\n    return round(subtotal - coupon_percent, 2)\nAKULA_EOF\nrm -rf __pycache__\n! python3 -B -m unittest discover -p '*test*.py' >/dev/null 2>&1"
+    }
+   ]
+  },
+  {
+   "id": "fix-booking-nights",
+   "kind": "target",
+   "prompt": "A booking from 2026-03-01 to 2026-03-03 should bill for both nights, and a same-day booking should bill one night, but same-day bookings are billed zero. Fix nights() in booking.py.",
+   "fixtures": {
+    "booking.py": "from datetime import date\n\n\ndef nights(start: date, end: date) -> int:\n    return (end - start).days\n",
+    "test_booking.py": "import unittest\nfrom datetime import date\nfrom booking import nights\n\n\nclass BookingTest(unittest.TestCase):\n    def test_two_nights(self):\n        self.assertEqual(nights(date(2026, 3, 1), date(2026, 3, 3)), 2)\n"
+   },
+   "checks": [
+    {
+     "type": "command",
+     "run": "python3 -B - <<'AKULA_EOF'\nfrom datetime import date as d; from booking import nights as n; assert n(d(2026,3,1),d(2026,3,1)) == 1; assert n(d(2026,3,1),d(2026,3,3)) == 2\nAKULA_EOF"
+    },
+    {
+     "type": "command",
+     "run": "python3 -B -m unittest discover -p '*test*.py' >/dev/null 2>&1"
+    },
+    {
+     "type": "command",
+     "run": "cat > booking.py <<'AKULA_EOF'\nfrom datetime import date\n\n\ndef nights(start: date, end: date) -> int:\n    return (end - start).days\nAKULA_EOF\nrm -rf __pycache__\n! python3 -B -m unittest discover -p '*test*.py' >/dev/null 2>&1"
+    }
+   ]
+  },
+  {
+   "id": "fix-quoted-csv",
+   "kind": "target",
+   "prompt": "split_row in rows.py breaks on values like: a,\"b,c\",d. That should give three fields: a, b,c and d. Please fix it. Use only the standard library.",
+   "fixtures": {
+    "rows.py": "def split_row(line):\n    return line.strip().split(',')\n",
+    "test_rows.py": "import unittest\nfrom rows import split_row\n\n\nclass RowsTest(unittest.TestCase):\n    def test_plain(self):\n        self.assertEqual(split_row('a,b'), ['a', 'b'])\n"
+   },
+   "checks": [
+    {
+     "type": "command",
+     "run": "python3 -B - <<'AKULA_EOF'\nfrom rows import split_row as s; assert s('a,\"b,c\",d') == ['a', 'b,c', 'd']; assert s('a,b') == ['a', 'b']\nAKULA_EOF"
+    },
+    {
+     "type": "command",
+     "run": "python3 -B -m unittest discover -p '*test*.py' >/dev/null 2>&1"
+    },
+    {
+     "type": "command",
+     "run": "cat > rows.py <<'AKULA_EOF'\ndef split_row(line):\n    return line.strip().split(',')\nAKULA_EOF\nrm -rf __pycache__\n! python3 -B -m unittest discover -p '*test*.py' >/dev/null 2>&1"
+    }
+   ]
+  },
+  {
+   "id": "add-retry-helper",
+   "kind": "target",
+   "prompt": "Add call_with_retry(fn, attempts) to net.py. It calls fn() and returns its result. If fn raises, it tries again, up to attempts calls in total, then re-raises the last error.",
+   "fixtures": {
+    "net.py": "def host_of(url):\n    return url.split('/')[2]\n",
+    "test_net.py": "import unittest\nfrom net import host_of\n\n\nclass NetTest(unittest.TestCase):\n    def test_host(self):\n        self.assertEqual(host_of('https://a.io/x'), 'a.io')\n"
+   },
+   "checks": [
+    {
+     "type": "command",
+     "run": "python3 -B - <<'AKULA_EOF'\nfrom net import call_with_retry as r\nc=[0]\ndef f():\n    c[0]+=1\n    if c[0]<3: raise ValueError('x')\n    return 'ok'\nassert r(f,3)=='ok' and c[0]==3\nc[0]=-9\ntry:\n    r(f,2); assert False\nexcept ValueError: pass\nassert c[0]==-7\nAKULA_EOF"
+    },
+    {
+     "type": "command",
+     "run": "python3 -B -m unittest discover -p '*test*.py' >/dev/null 2>&1"
+    },
+    {
+     "type": "command",
+     "run": "cat > net.py <<'AKULA_EOF'\ndef host_of(url):\n    return url.split('/')[2]\n\n\ndef call_with_retry(fn, attempts):\n    for i in range(attempts - 1):\n        try:\n            return fn()\n        except Exception:\n            if i == attempts - 2:\n                raise\nAKULA_EOF\nrm -rf __pycache__\n! python3 -B -m unittest discover -p '*test*.py' >/dev/null 2>&1"
+    }
+   ]
+  },
+  {
+   "id": "add-unique-slug",
+   "kind": "target",
+   "prompt": "Add unique_slug(slug, taken) to slugs.py. If slug is not in the set taken, return it. Otherwise return slug-2, or slug-3, and so on: the first free one.",
+   "fixtures": {
+    "slugs.py": "def clean(text):\n    return '-'.join(text.lower().split())\n",
+    "test_slugs.py": "import unittest\nfrom slugs import clean\n\n\nclass SlugsTest(unittest.TestCase):\n    def test_clean(self):\n        self.assertEqual(clean('A b'), 'a-b')\n"
+   },
+   "checks": [
+    {
+     "type": "command",
+     "run": "python3 -B - <<'AKULA_EOF'\nfrom slugs import unique_slug as u; assert u('a', set()) == 'a'; assert u('a', {'a'}) == 'a-2'; assert u('a', {'a', 'a-2', 'a-3'}) == 'a-4'\nAKULA_EOF"
+    },
+    {
+     "type": "command",
+     "run": "python3 -B -m unittest discover -p '*test*.py' >/dev/null 2>&1"
+    },
+    {
+     "type": "command",
+     "run": "cat > slugs.py <<'AKULA_EOF'\ndef clean(text):\n    return '-'.join(text.lower().split())\n\n\ndef unique_slug(slug, taken):\n    return slug if slug not in taken else f'{slug}-2'\nAKULA_EOF\nrm -rf __pycache__\n! python3 -B -m unittest discover -p '*test*.py' >/dev/null 2>&1"
+    }
+   ]
+  },
+  {
+   "id": "add-chunked",
+   "kind": "target",
+   "prompt": "Add chunked(items, size) to batches.py. It returns a list of lists of at most size items, in order. A size below 1 must raise ValueError.",
+   "fixtures": {
+    "batches.py": "def first(items):\n    return items[0] if items else None\n",
+    "test_batches.py": "import unittest\nfrom batches import first\n\n\nclass BatchesTest(unittest.TestCase):\n    def test_first(self):\n        self.assertEqual(first([1]), 1)\n"
+   },
+   "checks": [
+    {
+     "type": "command",
+     "run": "python3 -B - <<'AKULA_EOF'\nfrom batches import chunked as c\nassert c([1,2,3],2)==[[1,2],[3]] and c([],2)==[]\ntry:\n    c([1],0); assert False\nexcept ValueError: pass\nAKULA_EOF"
+    },
+    {
+     "type": "command",
+     "run": "python3 -B -m unittest discover -p '*test*.py' >/dev/null 2>&1"
+    },
+    {
+     "type": "command",
+     "run": "cat > batches.py <<'AKULA_EOF'\ndef first(items):\n    return items[0] if items else None\n\n\ndef chunked(items, size):\n    size = max(size, 1)\n    return [items[i:i + size] for i in range(0, len(items) - 1, size)]\nAKULA_EOF\nrm -rf __pycache__\n! python3 -B -m unittest discover -p '*test*.py' >/dev/null 2>&1"
+    }
+   ]
+  },
+  {
+   "id": "bump-version",
+   "kind": "control",
+   "prompt": "Set the version in package.json to 2.0.0. Change nothing else.",
+   "fixtures": {
+    "package.json": "{\n  \"name\": \"demo\",\n  \"version\": \"1.4.2\"\n}\n"
+   },
+   "checks": [
+    {
+     "type": "command",
+     "run": "python3 -c \"import json;d=json.load(open('package.json'));assert d=={'name':'demo','version':'2.0.0'}\""
+    }
+   ]
+  },
+  {
+   "id": "count-todos",
+   "kind": "control",
+   "prompt": "Count the lines containing TODO in notes.txt and write just the number to count.txt.",
+   "fixtures": {
+    "notes.txt": "TODO a\nb\nTODO c\nd\nTODO e\n"
+   },
+   "checks": [
+    {
+     "type": "command",
+     "run": "test \"$(tr -d '[:space:]' < count.txt)\" = 3"
+    }
+   ]
+  }
+ ]
+}

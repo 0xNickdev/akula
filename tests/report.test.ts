@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { EvalImportSchema } from "@/core/eval/result";
 import { buildReport, recommend } from "@/core/report";
 import { pairedBootstrap, verdictOf } from "@/core/eval/stats";
 import type { EvalResult, ModelEffect, ScanResult } from "@/core/types";
@@ -73,5 +74,17 @@ describe("compatibility", () => {
   });
   it("says not measured without evals", () => {
     expect(buildReport("h", scan("pass"), null, []).compatibility.overall).toBe("not_measured");
+  });
+});
+
+describe("eval import schema", () => {
+  const effect = { model: "m", verdict: "improves", deltaPp: 10, ciLowPp: 1, ciHighPp: 20, baselineRate: 0.5, skillRate: 0.6, controlDeltaPp: null, activationRate: 1, tasks: 6, trials: 36, erroredTrials: 0, discriminativeTasks: 2, tokensBaseline: 1, tokensSkill: 2, notes: [] };
+  const result = { suiteId: "s", suiteOrigin: "generated", suiteReviewed: false, reps: 3, sandbox: "docker", complete: true, stoppedReason: null, effects: [effect], examples: [], tokensUsed: 5 };
+  it("accepts a result bound to a bundle hash", () => {
+    expect(EvalImportSchema.safeParse({ bundleHash: "a".repeat(64), result }).success).toBe(true);
+  });
+  it("rejects a missing hash and a made-up verdict", () => {
+    expect(EvalImportSchema.safeParse({ result }).success).toBe(false);
+    expect(EvalImportSchema.safeParse({ bundleHash: "a".repeat(64), result: { ...result, effects: [{ ...effect, verdict: "great" }] } }).success).toBe(false);
   });
 });

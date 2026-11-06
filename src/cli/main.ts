@@ -73,8 +73,10 @@ async function main() {
       const s = getSkill(db(), args[0]!);
       if (!s) throw new Error("Skill not found");
       const parsed = SuiteSchema.parse(JSON.parse(readFileSync(args[1]!, "utf8")));
-      saveSuite(db(), s.id, { id: randomUUID(), origin: "human", reviewed: true, tasks: parsed.tasks });
-      console.log(`Suite saved: ${parsed.tasks.length} tasks`);
+      // A draft is not written by a person, so the report must keep saying that nobody reviewed it.
+      const draft = args.includes("--draft");
+      saveSuite(db(), s.id, { id: randomUUID(), origin: draft ? "generated" : "human", reviewed: !draft, tasks: parsed.tasks });
+      console.log(`Suite saved: ${parsed.tasks.length} tasks${draft ? " (draft, not reviewed)" : ""}`);
       break;
     }
     case "eval": {
@@ -82,6 +84,21 @@ async function main() {
       if (!s?.latest_version_id) throw new Error("Skill not found");
       const reps = Number(args[1] ?? 3);
       console.log(`Job: ${enqueue(db(), "eval", { versionId: s.latest_version_id, skillId: s.id, reps })}. A running worker is required.`);
+      break;
+    }
+    case "push": {
+      const s = getSkill(db(), args[0]!);
+      if (!s?.latest_version_id || !s.bundle_hash) throw new Error("Skill not found");
+      const row = db().prepare("SELECT result FROM eval_runs WHERE version_id = ? ORDER BY id DESC LIMIT 1").get(s.latest_version_id) as { result: string } | undefined;
+      if (!row) throw new Error("This skill has no eval result");
+      const site = process.env.AKULA_SITE_URL, token = process.env.AKULA_ADMIN_TOKEN;
+      if (!site || !token) throw new Error("Set AKULA_SITE_URL and AKULA_ADMIN_TOKEN");
+      const res = await fetch(`${site.replace(/\/$/, "")}/api/evals`, {
+        method: "POST", headers: { "content-type": "application/json", authorization: `Bearer ${token}` },
+        body: JSON.stringify({ bundleHash: s.bundle_hash, result: JSON.parse(row.result) }),
+      });
+      console.log(`${res.status} ${await res.text()}`);
+      if (!res.ok) process.exit(1);
       break;
     }
     case "detonate": {
@@ -109,7 +126,7 @@ async function main() {
       break;
     }
     default:
-      console.log("Commands: seed | add <url> | publish <slug> | unpublish <slug> | suite <slug> <file.json> | eval <slug> [reps] | detonate <slug> | composition | doctor");
+      console.log("Commands: seed | add <url> | publish <slug> | unpublish <slug> | suite <slug> <file.json> [--draft] | eval <slug> [reps] | push <slug> | detonate <slug> | composition | doctor");
   }
 }
 
