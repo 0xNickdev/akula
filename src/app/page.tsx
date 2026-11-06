@@ -32,7 +32,7 @@ const SOURCES = [
 
 const CHECKS = [
   { name: "Security scan", id: "report.security", what: "Injections, hidden text, remote code, secrets, persistence", state: "Runs on every submission" },
-  { name: "Measured effect", id: "report.effect", what: "With and without the skill, 95% interval per model", state: "Needs API keys and a sandbox" },
+  { name: "Measured effect", id: "report.effect", what: "With and without the skill, 95% interval per model", state: "Measured on selected skills, not on every submission" },
   { name: "Compatibility", id: "report.compatibility", what: "Permissions, activation and stability on each model", state: "Permissions always, the rest after measuring" },
   { name: "Text review", id: "report.audit", what: "Clarity and contradictions, as an explanation only", state: "Never changes the verdict" },
 ];

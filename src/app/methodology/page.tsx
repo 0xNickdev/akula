@@ -25,20 +25,20 @@ export default function Methodology() {
       <p>If a file cannot be read or analysed, that appears in the report: an unread file can never produce a clean result.</p>
 
       <h3>Measured detection</h3>
-      <p>We test the scanner on public labelled data. On a fresh sample of the <a href="https://github.com/lxyeternal/MalSkillBench">MalSkillBench</a> corpus that was not used for tuning (400 malicious and 400 benign skills):</p>
+      <p>We test the scanner on public labelled data. On a fresh sample of the <a href="https://github.com/lxyeternal/MalSkillBench">MalSkillBench</a> corpus that was not used for tuning (289 malicious and 300 benign skills, rules only, no model review):</p>
       <ul>
-        <li>68.5% of malicious skills were flagged, 28.2% as critical failures.</li>
-        <li>1.5% of benign skills were wrongly marked as failing, and 17.3% got at least a warning.</li>
+        <li>75.8% of malicious skills were flagged, 27.0% as critical failures.</li>
+        <li>1.0% of benign skills were wrongly marked as failing, and 16.0% got at least a warning.</li>
       </ul>
-      <p>In a separate test, five simple evasion tricks did not remove any detection, but advanced evasion has not been tested.</p>
-      <p><b>About a third of malicious skills in that sample got no warning.</b> The main gap is subtle prompt injection written as ordinary prose, which patterns and code analysis cannot judge. A reviewer stage with several models is built for this class, but it is not active yet and its accuracy has not been measured. So &quot;No findings&quot; does not mean a skill is safe, and a warning does not mean it is malicious.</p>
+      <p>In a separate test, six simple evasion tricks were applied to detected malicious skills. At least 98% stayed flagged after each trick, so a small share can slip through, and advanced evasion has not been tested.</p>
+      <p><b>About a quarter of malicious skills in that sample got no warning.</b> The main gap is subtle prompt injection written as ordinary prose, which patterns and code analysis cannot judge. A reviewer stage with several models is built for this class, but it is not active yet and its accuracy has not been measured. So &quot;No findings&quot; does not mean a skill is safe, and a warning does not mean it is malicious.</p>
 
       <h2>Measured effect</h2>
       <p>The agent solves the same tasks in two modes: with the skill and without it. The skill is attached the way real agents do it: only the name and description are in context, and the agent opens the full text itself. This also shows whether the skill gets activated.</p>
       <p>Success is decided only by deterministic checks: files, regular expressions, commands. A model never judges the result, because self-assessment inflates the numbers.</p>
       <p>The interval is computed by bootstrapping over tasks. "Helps" appears only if the whole 95% interval is above zero. Fewer than 5 tasks, fewer than 2 repetitions, or more than 20% failures give the conclusion "Not enough data".</p>
       <p>We also measure unrelated tasks where the skill is not needed: it should not get in the way of ordinary work.</p>
-      <p><b>Limitation.</b> Generated tasks may not reflect real work, so they are flagged in the report and on their own never earn the "Use" recommendation. The generator sees only the skill's description, not its text, so the tasks do not repeat its techniques.</p>
+      <p><b>Limitation.</b> Generated tasks may not reflect real work, so they are flagged in the report and on their own never earn the "Use" recommendation. Some tasks were drafted by an AI assistant that had read the skill, and they carry the same flag until a person reviews them. The generator sees only the skill's description, not its text, so the tasks do not repeat its techniques.</p>
 
       <h2>Isolation</h2>
       <p>Skill code runs only in a sandbox with no network and no access to keys or host files. There is no mode without a sandbox.</p>
