@@ -113,5 +113,5 @@ describe("dependencies", () => {
 
 it("stays usable on broken code", async () => {
   const r = await scan(py("def (((( broken"));
-  expect(r.engine).toBe("akula-scan/2");
+  expect(r.engine).toBe("akula-scan/3");
 });

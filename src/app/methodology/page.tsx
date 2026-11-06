@@ -16,17 +16,22 @@ export default function Methodology() {
         <li><b>Whole-package behaviour.</b> Capabilities are combined across files and compared with what the description promises.</li>
         <li><b>Dependencies.</b> Manifests and install commands are checked for typosquats, install hooks and unpinned sources, then against OSV.dev, including its list of known malicious packages.</li>
         <li><b>Instructions.</b> Prose is checked for fake prerequisites, requests to move secrets, stealth, and false authority.</li>
-        <li><b>Patterns.</b> Hidden Unicode, decoded base64, secrets, risky URLs, persistence and destructive commands.</li>
+        <li><b>Patterns.</b> Hidden Unicode, decoded base64, secrets, risky URLs, persistence and destructive commands. Split strings are joined back together first.</li>
+        <li><b>Destruction.</b> Deleting broad or computed paths, and deletion the description never mentions.</li>
+        <li><b>Risk score.</b> A statistical summary of the signals. It can quiet weak noise but can never raise a status on its own, because that falsely accused plain skills in our tests.</li>
+        <li><b>Test runs.</b> On request, code runs in a sandbox among fake secrets, and we record what it reaches for. Run on demand, not on every submission.</li>
+        <li><b>Skill pairs.</b> Skills that look harmless alone are compared for shared locations that would complete an attack together.</li>
       </ul>
       <p>If a file cannot be read or analysed, that appears in the report: an unread file can never produce a clean result.</p>
 
       <h3>Measured detection</h3>
-      <p>We test the scanner on public labelled data. On a held-out sample of the <a href="https://github.com/lxyeternal/MalSkillBench">MalSkillBench</a> corpus that was not used for tuning (400 malicious and 400 benign skills):</p>
+      <p>We test the scanner on public labelled data. On a fresh sample of the <a href="https://github.com/lxyeternal/MalSkillBench">MalSkillBench</a> corpus that was not used for tuning (400 malicious and 400 benign skills):</p>
       <ul>
-        <li>67.3% of malicious skills were flagged, 28.7% of them as critical failures.</li>
-        <li>2.0% of benign skills were wrongly marked as failing, and 18.8% got at least a warning.</li>
+        <li>68.5% of malicious skills were flagged, 28.2% as critical failures.</li>
+        <li>1.5% of benign skills were wrongly marked as failing, and 17.3% got at least a warning.</li>
       </ul>
-      <p><b>About a third of malicious skills in that sample got no warning.</b> The main gap is subtle prompt injection written as ordinary prose, which patterns and code analysis cannot judge. A model-based reviewer for this class is planned and not active yet. So &quot;No findings&quot; does not mean a skill is safe, and a warning does not mean it is malicious.</p>
+      <p>In a separate test, five simple evasion tricks did not remove any detection, but advanced evasion has not been tested.</p>
+      <p><b>About a third of malicious skills in that sample got no warning.</b> The main gap is subtle prompt injection written as ordinary prose, which patterns and code analysis cannot judge. A reviewer stage with several models is built for this class, but it is not active yet and its accuracy has not been measured. So &quot;No findings&quot; does not mean a skill is safe, and a warning does not mean it is malicious.</p>
 
       <h2>Measured effect</h2>
       <p>The agent solves the same tasks in two modes: with the skill and without it. The skill is attached the way real agents do it: only the name and description are in context, and the agent opens the full text itself. This also shows whether the skill gets activated.</p>

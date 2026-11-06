@@ -36,6 +36,7 @@ function FindingItem({ f }: { f: Finding }) {
           {CATEGORY[f.category]}
           {f.downgraded && " · in a code example, severity lowered"}
           {f.decoded && " · found in decoded base64"}
+          {f.softened && " · importance lowered after review"}
         </p>
       </div>
     </details>
@@ -91,6 +92,9 @@ export default async function ReportPage({ params }: Params) {
           Files checked: {sec.coverage.scanned} of {sec.coverage.total}.
           {sec.coverage.skipped.length > 0 && ` Not read: ${sec.coverage.skipped.length}.`}
           {sec.codeUnits !== undefined && ` Code blocks and scripts analysed: ${sec.codeUnits}.`}
+          {sec.riskScore !== undefined && ` Risk score: ${sec.riskScore} of 100.`}
+          {sec.detonation && ` Test runs in a ${sec.detonation.sandbox} sandbox: ${sec.detonation.ran}.`}
+          {sec.llm?.status === "done" && " Reviewed by models."}
           {sec.dependencies ? ` Dependencies: ${sec.dependencies}${sec.osv === "checked" ? ", checked against OSV." : sec.osv === "failed" ? ", OSV lookup failed." : "."}` : ""}
           {sec.status !== "fail" && " Static analysis does not guarantee safety: it finds only known techniques."}
         </p>

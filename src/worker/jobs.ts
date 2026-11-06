@@ -2,21 +2,30 @@ import type Database from "better-sqlite3";
 import { bundleFromUpload, IngestError } from "@/core/ingest/bundle";
 import { bundleFromRepo, fetchRepo, findSkills, parseGithubUrl } from "@/core/ingest/github";
 import { deepScan } from "@/core/scan/deep";
+import { detonate } from "@/core/scan/detonate";
+import { statusOf } from "@/core/scan/scan";
 import { configuredModelIds, createClient } from "@/core/eval/models";
 import { createSandbox } from "@/core/eval/sandbox";
 import { generateSuite } from "@/core/eval/generate";
 import { runEval } from "@/core/eval/runner";
 import { auditText } from "@/core/audit/llmAudit";
 import { bundleOf, jobProgress, latestSuite, refreshReport, saveAudit, saveEval, saveScan, saveSuite, saveVersion, type Job } from "@/db/repo";
-import type { SkillBundle } from "@/core/types";
+import type { ScanResult, SkillBundle } from "@/core/types";
 
 export type IngestPayload =
   | { kind: "github"; url: string; path?: string }
   | { kind: "upload"; files: { path: string; content: string }[] };
 
+/** Reviewer models are opt-in, because every review spends money. */
+function reviewers() {
+  if (process.env.AKULA_LLM_REVIEW !== "1") return undefined;
+  const ids = configuredModelIds().slice(0, 3);
+  return ids.length ? ids.map((id) => createClient(id)) : undefined;
+}
+
 async function store(d: Database.Database, bundle: SkillBundle) {
   const v = saveVersion(d, bundle);
-  saveScan(d, v.versionId, await deepScan(bundle));
+  saveScan(d, v.versionId, await deepScan(bundle, { reviewers: reviewers() }));
   refreshReport(d, v.versionId);
   return v;
 }
@@ -76,4 +85,22 @@ export async function audit(d: Database.Database, job: Job) {
   return { models: ids.length };
 }
 
-export const HANDLERS: Record<string, (d: Database.Database, j: Job) => Promise<unknown>> = { ingest, eval: evaluate, audit };
+export async function detonation(d: Database.Database, job: Job) {
+  const p = JSON.parse(job.payload) as { versionId: number };
+  return runDetonation(d, p.versionId);
+}
+
+/** Merges observed behaviour into the stored scan, so the report and verdict reflect it. */
+export async function runDetonation(d: Database.Database, versionId: number) {
+  const row = d.prepare("SELECT result FROM scans WHERE version_id = ?").get(versionId) as { result: string };
+  const scan = JSON.parse(row.result) as ScanResult;
+  const r = await detonate(bundleOf(d, versionId), createSandbox());
+  const findings = [...scan.findings.filter((f) => !f.rule.startsWith("dyn-")), ...r.findings];
+  const counts = { critical: 0, high: 0, medium: 0, low: 0, info: 0 };
+  for (const f of findings) counts[f.severity]++;
+  saveScan(d, versionId, { ...scan, findings, counts, status: statusOf(counts), detonation: { ran: r.ran, sandbox: r.sandbox } });
+  refreshReport(d, versionId);
+  return { ran: r.ran, findings: r.findings.length };
+}
+
+export const HANDLERS: Record<string, (d: Database.Database, j: Job) => Promise<unknown>> = { ingest, eval: evaluate, audit, detonate: detonation };

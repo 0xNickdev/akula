@@ -1,5 +1,6 @@
 import type { SkillBundle } from "../types";
 import { classify } from "./scan";
+import { foldStrings } from "./fold";
 
 export type Lang = "python" | "javascript" | "shell" | "other";
 
@@ -26,14 +27,14 @@ export function codeUnits(b: SkillBundle): CodeUnit[] {
     const cls = classify(f.path);
     if (cls === "script") {
       const lang = BY_EXT.find(([re]) => re.test(f.path))?.[1] ?? guess(f.content);
-      out.push({ file: f.path, line: 1, lang, code: f.content, embedded: false });
+      out.push({ file: f.path, line: 1, lang, code: foldStrings(f.content), embedded: false });
     } else if (cls === "doc") {
       for (const m of f.content.matchAll(/^ {0,3}(`{3,}|~{3,})[ \t]*([\w+-]*)[^\n]*\n([\s\S]*?)^ {0,3}\1[`~]*[ \t]*$/gm)) {
         const code = m[3] ?? "";
         if (!code.trim()) continue;
         const line = f.content.slice(0, m.index).split("\n").length + 1;
         const tag = (m[2] ?? "").toLowerCase();
-        out.push({ file: f.path, line, lang: BY_FENCE[tag] ?? guess(code), code, embedded: true });
+        out.push({ file: f.path, line, lang: BY_FENCE[tag] ?? guess(code), code: foldStrings(code), embedded: true });
       }
     }
   }

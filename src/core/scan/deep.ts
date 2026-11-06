@@ -4,8 +4,13 @@ import { codeUnits } from "./units";
 import { analyseUnit, type Capability, type Evidence } from "./flow";
 import { collectDeps, queryOsv } from "./deps";
 import { semanticFindings, urlFindings } from "./semantics";
+import { destructionFindings } from "./destruct";
+import { featuresOf, riskScore, THRESHOLDS } from "./score";
+import { llmReview, SOFTENABLE } from "./llmReview";
+import { artifactsOf } from "./composition";
+import type { ModelClient } from "../eval/model";
 
-export interface DeepOptions { offline?: boolean; fetcher?: typeof fetch }
+export interface DeepOptions { offline?: boolean; fetcher?: typeof fetch; reviewers?: ModelClient[] }
 
 const ORDER: Severity[] = ["critical", "high", "medium", "low", "info"];
 
@@ -49,7 +54,7 @@ export async function deepScan(bundle: SkillBundle, o: DeepOptions = {}): Promis
       findings.push({ rule: "analysis-failed", title: "Code could not be analysed", severity: "medium", category: "coverage", file: u.file, line: u.line, excerpt: null, why: "The deep analysis failed on this code, so its behaviour is unchecked.", fix: "Review this code by hand." });
     }
   }
-  findings.push(...capabilityFindings(bundle, evidence), ...semanticFindings(bundle), ...urlFindings(bundle));
+  findings.push(...capabilityFindings(bundle, evidence), ...semanticFindings(bundle), ...urlFindings(bundle), ...destructionFindings(bundle, units));
 
   const { deps, findings: depFindings } = collectDeps(bundle, units);
   findings.push(...depFindings);
@@ -62,13 +67,34 @@ export async function deepScan(bundle: SkillBundle, o: DeepOptions = {}): Promis
   }
 
   const seen = new Set<string>();
-  const unique = findings.filter((f) => {
+  let unique = findings.filter((f) => {
     const k = `${f.rule}|${f.file}|${f.line}`;
     if (seen.has(k)) return false;
     seen.add(k);
     return true;
-  }).sort((a, b) => ORDER.indexOf(a.severity) - ORDER.indexOf(b.severity) || a.file.localeCompare(b.file));
+  });
+
+  // A model may add findings and may soften listed heuristics. It can never touch critical ones.
+  let llm: ScanResult["llm"];
+  if (o.reviewers?.length) {
+    const summary = unique.filter((f) => f.severity !== "low" && f.severity !== "info").slice(0, 12).map((f) => f.rule).join(", ");
+    const r = await llmReview(bundle, o.reviewers, summary);
+    llm = { status: r.status, verdict: r.verdict, flagged: r.flagged };
+    unique.push(...r.findings);
+    if (r.verdict === "benign") unique = unique.map((f) => (SOFTENABLE.has(f.rule) && f.severity !== "critical" ? { ...f, severity: "low" as const, softened: true } : f));
+  }
+
+  const score = riskScore(featuresOf(bundle, unique));
+  const rank = (f: Finding) => ORDER.indexOf(f.severity);
+  // Statistics can quiet weak medium noise, or raise a clean-looking package. They never hide high or critical.
+  if (score < THRESHOLDS.quiet && !unique.some((f) => rank(f) <= 1)) unique = unique.map((f) => (f.severity === "medium" ? { ...f, severity: "low" as const, softened: true } : f));
+  if (score >= THRESHOLDS.raise && !unique.some((f) => rank(f) <= 2)) {
+    unique.push({ rule: "risk-score", title: "Unusual combination of signals", severity: "medium", category: "coverage", file: bundle.skillPath, line: null, excerpt: `Score ${Math.round(score * 100)} of 100`, why: "No single rule fired strongly, but the package resembles known malicious ones.", fix: "Review it by hand." });
+  }
+
+  unique.sort((a, b) => ORDER.indexOf(a.severity) - ORDER.indexOf(b.severity) || a.file.localeCompare(b.file));
   const counts = { critical: 0, high: 0, medium: 0, low: 0, info: 0 } as Record<Severity, number>;
   for (const f of unique) counts[f.severity]++;
-  return { ...base, engine: "akula-scan/2", status: statusOf(counts), counts, findings: unique, codeUnits: units.length, dependencies: deps.length, osv };
+  const capabilities = [...new Set(evidence.map((e) => e.cap))];
+  return { ...base, engine: "akula-scan/3", status: statusOf(counts), counts, findings: unique, codeUnits: units.length, dependencies: deps.length, osv, riskScore: Math.round(score * 100), capabilities, artifacts: artifactsOf(evidence.map((e) => e.text)).slice(0, 30), ...(llm ? { llm } : {}) };
 }

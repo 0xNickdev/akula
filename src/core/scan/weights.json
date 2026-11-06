@@ -1,0 +1,23 @@
+{
+  "weights": {
+    "bias": -2.1972,
+    "critical": 2.3779,
+    "high": 0.9958,
+    "medium": 0.7437,
+    "low": 0,
+    "flow": 0,
+    "cap": 0.3676,
+    "nl": 0,
+    "dep": 0.0856,
+    "url": 0.5772,
+    "entropy": 0,
+    "nonAscii": 0,
+    "longLines": 2.5516,
+    "importMix": 3.1735,
+    "mismatch": 0,
+    "scripts": 0,
+    "size": 0
+  },
+  "quiet": 0.1,
+  "raise": 1.01
+}

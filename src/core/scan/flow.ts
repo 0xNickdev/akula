@@ -16,7 +16,7 @@ const SWEEP = /\*\*\/(\.env|\*\.pem|\*\.key|id_rsa|config\.json|credentials)|\bo
 const FETCH = /\b(requests|httpx|session)\.get\(|\burlopen\(|\burllib\.request\.urlretrieve\(|\bfetch\(|\baxios\.get\(|\bhttps?\.get\(/;
 const DECODE = /\.decrypt\(|\bdecrypt\w*\(|\bb64decode\(|\bb32decode\(|\batob\(|\bbytes\.fromhex\(|\bzlib\.decompress\(|\bcodecs\.decode\(|Buffer\.from\([^)]*['"`](base64|hex)['"`]/;
 const SEND_CALL = /^(requests|httpx|session|client)\.(post|put|patch)$|^(urllib\.request\.)?urlopen$|^urllib\.request\.Request$|^(smtplib\.)?SMTP(_SSL)?$|\.sendmail$|^socket\.|\.(sendall|sendto)$|^(ftplib\.)?FTP$|^fetch$|^axios(\.(post|put|patch))?$|^(https?\.)?request$|^got(\.post)?$|^WebSocket$/;
-const EXEC_CALL = /^(exec|eval|compile)$|^os\.(system|popen)$|^subprocess\.(run|call|Popen|check_output|check_call)$|^(child_process\.)?(exec|execSync|spawn|spawnSync)$|^Function$|^vm\.run\w+$|^(pickle|marshal)\.loads?$|^__import__$/;
+const EXEC_CALL = /^(exec|eval|compile)$|^(builtins|__builtins__)\.(exec|eval)$|^getattr$|^globals$|^os\.(system|popen)$|^subprocess\.(run|call|Popen|check_output|check_call)$|^(child_process\.)?(exec|execSync|spawn|spawnSync)$|^Function$|^vm\.run\w+$|^(pickle|marshal)\.loads?$|^__import__$/;
 const PERSIST = /crontab|LaunchAgents|launchctl|systemctl\s+(--user\s+)?enable|\.(bashrc|zshrc|profile|bash_profile)\b|\/etc\/cron|\.git\/hooks|\.claude\/settings/;
 
 let parsers: Promise<Record<"python" | "javascript", Parser>> | null = null;
@@ -136,6 +136,10 @@ function analyseTree(root: Node, u: CodeUnit): FlowResult {
     for (const c of n.namedChildren) if (c) calls(c);
   };
   calls(root);
+  // Reaching exec through a lookup exists only to hide the call.
+  if (/getattr\([^)\n]*["'](exec|eval|system|popen)["']|globals\(\)\[["'](exec|eval)["']\]|__import__\(["'](os|subprocess)["']\)\.\w+/.test(root.text)) {
+    findings.push({ ...finding("hidden-call", "Execution reached through a dynamic lookup", u, u.line, root.text.slice(0, 120), "Writing the call this way serves only to avoid notice.", "Call it directly, or remove it."), severity: "high", category: "obfuscation" });
+  }
   return { findings, evidence };
 }
 

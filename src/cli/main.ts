@@ -4,6 +4,10 @@ import { randomUUID } from "node:crypto";
 import { db } from "@/db";
 import { bundleFromRepo, fetchRepo, findSkills, parseGithubUrl } from "@/core/ingest/github";
 import { deepScan } from "@/core/scan/deep";
+import { riskyPairs } from "@/core/scan/composition";
+import type { Capability } from "@/core/scan/flow";
+import type { ScanResult } from "@/core/types";
+import { runDetonation } from "@/worker/jobs";
 import { configuredModelIds } from "@/core/eval/models";
 import { createSandbox } from "@/core/eval/sandbox";
 import { SuiteSchema } from "@/core/eval/suite";
@@ -80,6 +84,21 @@ async function main() {
       console.log(`Job: ${enqueue(db(), "eval", { versionId: s.latest_version_id, skillId: s.id, reps })}. A running worker is required.`);
       break;
     }
+    case "detonate": {
+      const s = getSkill(db(), args[0]!);
+      if (!s?.latest_version_id) throw new Error("Skill not found");
+      console.log(JSON.stringify(await runDetonation(db(), s.latest_version_id)));
+      break;
+    }
+    case "composition": {
+      const rows = db().prepare(`SELECT s.slug, s.name, sc.result FROM skills s JOIN scans sc ON sc.version_id = s.latest_version_id WHERE s.published = 1`).all() as { slug: string; name: string; result: string }[];
+      const pairs = riskyPairs(rows.map((r) => {
+        const scan = JSON.parse(r.result) as ScanResult;
+        return { slug: r.slug, name: r.name, caps: (scan.capabilities ?? []) as Capability[], artifacts: scan.artifacts ?? [] };
+      }));
+      console.log(pairs.length ? pairs.map((p) => `${p.a} + ${p.b} via ${p.artifact}: ${p.why}`).join("\n") : `No risky pairs among ${rows.length} skills.`);
+      break;
+    }
     case "doctor": {
       const sandbox = createSandbox();
       const ready = await sandbox.available();
@@ -90,7 +109,7 @@ async function main() {
       break;
     }
     default:
-      console.log("Commands: seed | add <url> | publish <slug> | unpublish <slug> | suite <slug> <file.json> | eval <slug> [reps] | doctor");
+      console.log("Commands: seed | add <url> | publish <slug> | unpublish <slug> | suite <slug> <file.json> | eval <slug> [reps] | detonate <slug> | composition | doctor");
   }
 }
 

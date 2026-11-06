@@ -52,6 +52,8 @@ export interface Finding {
   downgraded?: boolean;
   /** Set when the match came from a decoded base64 payload. */
   decoded?: boolean;
+  /** Set when statistics or the reviewer jury lowered a heuristic finding. */
+  softened?: boolean;
 }
 
 export interface Permissions {
@@ -76,6 +78,11 @@ export interface ScanResult {
   codeUnits?: number;
   dependencies?: number;
   osv?: "checked" | "skipped" | "failed";
+  riskScore?: number;
+  capabilities?: string[];
+  artifacts?: string[];
+  llm?: { status: "done" | "failed"; verdict: "malicious" | "benign" | "none"; flagged: string[] };
+  detonation?: { ran: number; sandbox: string };
 }
 
 export type EffectVerdict = "improves" | "harms" | "no_effect" | "inconclusive";
