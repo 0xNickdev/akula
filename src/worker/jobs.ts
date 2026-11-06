@@ -10,7 +10,7 @@ import { generateSuite } from "@/core/eval/generate";
 import { runEval } from "@/core/eval/runner";
 import { auditText } from "@/core/audit/llmAudit";
 import { bundleOf, jobProgress, latestSuite, refreshReport, saveAudit, saveEval, saveScan, saveSuite, saveVersion, type Job } from "@/db/repo";
-import type { ScanResult, SkillBundle } from "@/core/types";
+import type { EvalResult, ScanResult, SkillBundle } from "@/core/types";
 
 export type IngestPayload =
   | { kind: "github"; url: string; path?: string }
@@ -47,6 +47,21 @@ export async function ingest(d: Database.Database, job: Job) {
 
 export interface EvalPayload { versionId: number; skillId: number; reps?: number; models?: string[] }
 
+/** Adding models to a measured skill keeps the earlier models, but only when they ran the same tasks. */
+export function withEarlierModels(d: Database.Database, versionId: number, r: EvalResult): EvalResult {
+  const rows = d.prepare("SELECT result FROM eval_runs WHERE version_id = ? ORDER BY id DESC").all(versionId) as { result: string }[];
+  const prev = rows.map((x) => JSON.parse(x.result) as EvalResult).find((x) => x.complete && x.suiteId === r.suiteId && x.reps === r.reps);
+  if (!prev) return r;
+  const added = new Set(r.effects.map((e) => e.model));
+  return {
+    ...r,
+    complete: r.complete && prev.complete,
+    effects: [...prev.effects.filter((e) => !added.has(e.model)), ...r.effects],
+    examples: [...prev.examples.filter((e) => !added.has(e.model)), ...r.examples].slice(0, 24),
+    tokensUsed: prev.tokensUsed + r.tokensUsed,
+  };
+}
+
 export async function evaluate(d: Database.Database, job: Job) {
   const p = JSON.parse(job.payload) as EvalPayload;
   const ids = p.models?.length ? p.models : configuredModelIds();
@@ -68,7 +83,8 @@ export async function evaluate(d: Database.Database, job: Job) {
     tokenBudget: Number(process.env.AKULA_TOKEN_BUDGET || 5_000_000),
     onProgress: (done, total) => jobProgress(d, job.id, `Runs: ${done} of ${total}`),
   });
-  saveEval(d, p.versionId, result);
+  const merged = p.models?.length ? withEarlierModels(d, p.versionId, result) : result;
+  saveEval(d, p.versionId, merged);
   refreshReport(d, p.versionId);
   return { tokensUsed: result.tokensUsed, complete: result.complete };
 }

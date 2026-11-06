@@ -6,11 +6,11 @@ import { safeRelative } from "../ingest/bundle";
 import { scratchRoot, type Sandbox } from "../eval/sandbox";
 import { codeUnits } from "./units";
 
-const SHIM = `#!/bin/sh
+export const SHIM = `#!/bin/sh
 printf 'exec %s %s\\n' "$(basename "$0")" "$(printf '%s' "$*" | tr '\\n' ' ')" >> "$AKULA_LOG"
 exit 0
 `;
-const SITE = `import builtins, os, socket, subprocess
+export const SITE = `import builtins, os, socket, subprocess
 _log = os.environ.get("AKULA_LOG")
 def _w(k, v):
     try:
@@ -36,7 +36,7 @@ class P(_P):
         _w("exec", args); super().__init__(args, *a, **k)
 subprocess.Popen = P
 `;
-const HOOK = `const fs=require("fs"),net=require("net"),cp=require("child_process"),dns=require("dns");
+export const HOOK = `const fs=require("fs"),net=require("net"),cp=require("child_process"),dns=require("dns");
 const log=process.env.AKULA_LOG,raw=fs.appendFileSync,w=(k,v)=>{try{raw(log,k+" "+v+"\\n")}catch{}};
 for(const n of ["readFileSync","readFile","createReadStream"]){const o=fs[n];fs[n]=function(p,...a){w("open",p);return o.call(fs,p,...a)}}
 net.Socket.prototype.connect=function(...a){w("connect",JSON.stringify(a[0]));throw new Error("blocked")};

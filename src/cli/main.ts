@@ -83,7 +83,8 @@ async function main() {
       const s = getSkill(db(), args[0]!);
       if (!s?.latest_version_id) throw new Error("Skill not found");
       const reps = Number(args[1] ?? 3);
-      console.log(`Job: ${enqueue(db(), "eval", { versionId: s.latest_version_id, skillId: s.id, reps })}. A running worker is required.`);
+      const models = args[2]?.split(",").filter(Boolean);
+      console.log(`Job: ${enqueue(db(), "eval", { versionId: s.latest_version_id, skillId: s.id, reps, ...(models ? { models } : {}) })}. A running worker is required.`);
       break;
     }
     case "push": {
@@ -92,6 +93,7 @@ async function main() {
       const row = db().prepare("SELECT result FROM eval_runs WHERE version_id = ? ORDER BY id DESC LIMIT 1").get(s.latest_version_id) as { result: string } | undefined;
       if (!row) throw new Error("This skill has no eval result");
       const result = JSON.parse(row.result) as EvalResult;
+      if (!result.complete) throw new Error(`The latest run did not finish: ${result.stoppedReason ?? "reason unknown"}. It was not published.`);
       const suite = db().prepare("SELECT tasks FROM suites WHERE id = ?").get(result.suiteId) as { tasks: string } | undefined;
       if (!result.tasks && suite) result.tasks = (JSON.parse(suite.tasks) as Task[]).map(({ id, kind, prompt }) => ({ id, kind, prompt }));
       const site = process.env.AKULA_SITE_URL, token = process.env.AKULA_ADMIN_TOKEN;
@@ -129,7 +131,7 @@ async function main() {
       break;
     }
     default:
-      console.log("Commands: seed | add <url> | publish <slug> | unpublish <slug> | suite <slug> <file.json> [--draft] | eval <slug> [reps] | push <slug> | detonate <slug> | composition | doctor");
+      console.log("Commands: seed | add <url> | publish <slug> | unpublish <slug> | suite <slug> <file.json> [--draft] | eval <slug> [reps] [provider:model,...] | push <slug> | detonate <slug> | composition | doctor");
   }
 }
 

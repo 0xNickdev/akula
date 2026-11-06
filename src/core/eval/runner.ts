@@ -11,7 +11,7 @@ import type { Suite, Task } from "./suite";
 
 const BASE_SYSTEM = "You are a coding agent. Work inside the current workspace using the tools, then finish with a brief summary of what you did.";
 
-function skillSlug(b: SkillBundle) {
+export function skillSlug(b: SkillBundle) {
   return b.name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "skill";
 }
 
@@ -104,8 +104,11 @@ export function summarize(model: string, trials: Trial[], reps: number): { effec
     const xs = valid.filter((t) => t.arm === arm && t.task.kind === "target").map((t) => t.tokens);
     return Math.round(avg(xs));
   };
+  // A stopped run has fewer repetitions than requested. The verdict must rest on what actually ran.
+  const ranReps = target.length ? Math.min(reps, ...target.flatMap((p) => [p.base.length, p.skill.length])) : 0;
+  if (target.length > 0 && ranReps < reps) notes.push(`Only ${ranReps} of ${reps} repetitions finished on every task.`);
   const effect: ModelEffect = {
-    model, verdict: verdictOf(ci.low, ci.high, target.length, reps, errorShare),
+    model, verdict: verdictOf(ci.low, ci.high, target.length, ranReps, errorShare),
     deltaPp: ci.delta * 100, ciLowPp: ci.low * 100, ciHighPp: ci.high * 100,
     baselineRate: avg(target.map((p) => p.baseline)), skillRate: avg(target.map((p) => p.skillRate)),
     controlDeltaPp: control.length ? avg(control.map((p) => p.skillRate - p.baseline)) * 100 : null,

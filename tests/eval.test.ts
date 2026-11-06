@@ -4,7 +4,7 @@ import { tmpdir, homedir } from "node:os";
 import { join } from "node:path";
 import { createSandbox, MacosSandbox, type Sandbox } from "@/core/eval/sandbox";
 import { runAgent } from "@/core/eval/agent";
-import { baselineSystem, runEval } from "@/core/eval/runner";
+import { baselineSystem, runEval, summarize } from "@/core/eval/runner";
 import { dropTrivialTasks, generationPrompt, parseSuiteJson } from "@/core/eval/generate";
 import { SuiteSchema, type Suite, type Task } from "@/core/eval/suite";
 import { bundle, scriptedClient } from "./helpers";
@@ -151,3 +151,16 @@ describe("suite generation", () => {
   });
 });
 
+
+describe("stopped runs", () => {
+  it("draws no conclusion from fewer repetitions than requested", async () => {
+    const task = (id: string) => ({ id, kind: "target" as const, prompt: "do the thing here", fixtures: {}, checks: [{ type: "output_matches" as const, pattern: "x" }] });
+    const trials = ["a", "b", "c", "d", "e", "f"].flatMap((id) => [
+      { model: "m", task: task(id), arm: "baseline" as const, passed: false, errored: false, tokens: 1, activated: false, stop: "done" as const },
+      { model: "m", task: task(id), arm: "skill" as const, passed: true, errored: false, tokens: 1, activated: true, stop: "done" as const },
+    ]);
+    const { effect } = summarize("m", trials, 3);
+    expect(effect.verdict).toBe("inconclusive");
+    expect(effect.notes.join(" ")).toContain("1 of 3");
+  });
+});

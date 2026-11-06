@@ -78,11 +78,15 @@ export interface AgentOptions {
   commandTimeoutMs?: number;
   /** Returns false once the shared token budget is spent. */
   spend?: (tokens: number) => boolean;
+  /** Replaces the default tools, for runs where the agent must not be told about the sandbox. */
+  tools?: ToolDef[];
+  /** Sees every tool call before it runs. */
+  onTool?: (call: ToolCall) => void;
 }
 
 export async function runAgent(o: AgentOptions): Promise<AgentRun> {
   const maxSteps = o.maxSteps ?? 24;
-  const session = o.client.session(o.system, TOOLS);
+  const session = o.client.session(o.system, o.tools ?? TOOLS);
   let tokens = 0, steps = 0, activated = false, finalText = "";
   const account = (t: Turn) => {
     const used = t.inputTokens + t.outputTokens;
@@ -103,6 +107,7 @@ export async function runAgent(o: AgentOptions): Promise<AgentRun> {
 
     const results: ToolResult[] = [];
     for (const c of turn.toolCalls) {
+      o.onTool?.(c);
       if (o.skillFile && c.name === "read_file" && typeof c.input.path === "string") {
         if (normalize(c.input.path) === o.skillFile) activated = true;
       }
