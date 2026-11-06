@@ -1,3 +1,4 @@
+import type { ValueKind } from "@/core/value";
 import type { CompatStatus, EffectVerdict, FindingCategory, Recommendation, ScanResult, Severity } from "@/core/types";
 
 export type Tone = "good" | "warn" | "bad" | "none";
@@ -23,6 +24,14 @@ export const EFFECT: Record<EffectVerdict, { label: string; tone: Tone }> = {
   harms: { label: "Harms", tone: "bad" },
   no_effect: { label: "Effect not shown", tone: "warn" },
   inconclusive: { label: "Not enough data", tone: "none" },
+};
+
+export const VALUE: Record<ValueKind, { label: string; tone: Tone }> = {
+  pays: { label: "Proven gain", tone: "good" },
+  not_needed: { label: "Not needed", tone: "warn" },
+  unproven: { label: "Unproven", tone: "warn" },
+  harms: { label: "Harms", tone: "bad" },
+  unknown: { label: "Unknown", tone: "none" },
 };
 
 export const COMPAT: Record<CompatStatus, { label: string; tone: Tone }> = {

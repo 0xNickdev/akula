@@ -155,6 +155,7 @@ export async function runEval(o: EvalOptions): Promise<EvalResult> {
     suiteId: o.suite.id, suiteOrigin: o.suite.origin, suiteReviewed: o.suite.reviewed, reps: o.reps, sandbox: o.sandbox.kind,
     complete: stoppedReason === null, stoppedReason,
     effects: parts.map((p) => p.effect), examples: parts.flatMap((p) => p.examples).slice(0, 12), tokensUsed: used,
+    tasks: o.suite.tasks.map(({ id, kind, prompt }) => ({ id, kind, prompt })),
   };
 }
 

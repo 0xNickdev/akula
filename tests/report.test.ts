@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
+import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { buildBundle } from "@/core/ingest/bundle";
 import { EvalImportSchema } from "@/core/eval/result";
+import { tokenMultiple, valueOf } from "@/core/value";
 import { buildReport, recommend } from "@/core/report";
 import { pairedBootstrap, verdictOf } from "@/core/eval/stats";
 import type { EvalResult, ModelEffect, ScanResult } from "@/core/types";
@@ -86,5 +91,42 @@ describe("eval import schema", () => {
   it("rejects a missing hash and a made-up verdict", () => {
     expect(EvalImportSchema.safeParse({ result }).success).toBe(false);
     expect(EvalImportSchema.safeParse({ bundleHash: "a".repeat(64), result: { ...result, effects: [{ ...effect, verdict: "great" }] } }).success).toBe(false);
+  });
+});
+
+describe("value of a skill", () => {
+  const base: ModelEffect = { model: "m", verdict: "no_effect", deltaPp: 0, ciLowPp: 0, ciHighPp: 0, baselineRate: 1, skillRate: 1, controlDeltaPp: 0, activationRate: 1, tasks: 8, trials: 48, erroredTrials: 0, discriminativeTasks: 0, tokensBaseline: 1000, tokensSkill: 2000, notes: [] };
+  it("says a skill is not needed when the model already solves the tasks", () => {
+    expect(valueOf(base).kind).toBe("not_needed");
+  });
+  it("calls a gain proven only when the interval clears zero", () => {
+    expect(valueOf({ ...base, verdict: "improves", deltaPp: 50, baselineRate: 0.5 }).kind).toBe("pays");
+    expect(valueOf({ ...base, baselineRate: 0.7 }).kind).toBe("unproven");
+  });
+  it("makes no claim without data", () => {
+    expect(valueOf({ ...base, verdict: "inconclusive" }).kind).toBe("unknown");
+    expect(tokenMultiple({ ...base, tokensBaseline: 0 })).toBeNull();
+  });
+  it("reports the cost range in the reasons", () => {
+    const scanPass = { status: "pass", counts: { critical: 0, high: 0, medium: 0, low: 0, info: 0 } };
+    const effect = { suiteId: "s", suiteOrigin: "human", suiteReviewed: true, reps: 3, sandbox: "docker", complete: true, stoppedReason: null, effects: [{ ...base, verdict: "improves", deltaPp: 50, baselineRate: 0.5 }], examples: [], tokensUsed: 5 };
+    expect(recommend(scanPass as never, effect as never).reasons.join(" ")).toContain("2.0×");
+  });
+});
+
+describe("akula verify script", () => {
+  it("computes the same hash the site binds a report to", async () => {
+    // @ts-expect-error The script ships as plain JavaScript with no types.
+    const { hashSkill } = await import("../public/akula.mjs");
+    const dir = mkdtempSync(join(tmpdir(), "akula-verify-"));
+    mkdirSync(join(dir, "scripts"));
+    writeFileSync(join(dir, "SKILL.md"), "---\nname: x\ndescription: y\n---\nbody\n");
+    writeFileSync(join(dir, "scripts", "run.py"), "print(1)\n");
+    writeFileSync(join(dir, ".DS_Store"), "noise");
+    const bundle = buildBundle([
+      { path: "SKILL.md", data: readFileSync(join(dir, "SKILL.md")) },
+      { path: "scripts/run.py", data: readFileSync(join(dir, "scripts", "run.py")) },
+    ], "SKILL.md", { kind: "upload" });
+    expect(hashSkill(dir)).toBe(bundle.hash);
   });
 });

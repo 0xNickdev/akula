@@ -1,7 +1,8 @@
 import type { ModelEffect } from "@/core/types";
 import { EFFECT, shortModel, signedPp } from "@/lib/labels";
 
-const RANGE = 60;
+// Success rates differ by at most 100 points, so the axis never clips a result.
+const RANGE = 100;
 const pos = (pp: number) => 50 + (Math.max(-RANGE, Math.min(RANGE, pp)) / RANGE) * 50;
 
 /** A confidence interval on a zero axis: the reader sees at once whether the interval clears zero. */

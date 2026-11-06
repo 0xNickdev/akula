@@ -6,11 +6,11 @@ import { bundleFromRepo, fetchRepo, findSkills, parseGithubUrl } from "@/core/in
 import { deepScan } from "@/core/scan/deep";
 import { riskyPairs } from "@/core/scan/composition";
 import type { Capability } from "@/core/scan/flow";
-import type { ScanResult } from "@/core/types";
+import type { EvalResult, ScanResult } from "@/core/types";
 import { runDetonation } from "@/worker/jobs";
 import { configuredModelIds } from "@/core/eval/models";
 import { createSandbox } from "@/core/eval/sandbox";
-import { SuiteSchema } from "@/core/eval/suite";
+import { SuiteSchema, type Task } from "@/core/eval/suite";
 import { bundleOf, getSkill, enqueue, refreshReport, saveScan, saveSuite, saveVersion, setPublished } from "@/db/repo";
 
 const SEED: { url: string; only?: string[] }[] = [
@@ -91,11 +91,14 @@ async function main() {
       if (!s?.latest_version_id || !s.bundle_hash) throw new Error("Skill not found");
       const row = db().prepare("SELECT result FROM eval_runs WHERE version_id = ? ORDER BY id DESC LIMIT 1").get(s.latest_version_id) as { result: string } | undefined;
       if (!row) throw new Error("This skill has no eval result");
+      const result = JSON.parse(row.result) as EvalResult;
+      const suite = db().prepare("SELECT tasks FROM suites WHERE id = ?").get(result.suiteId) as { tasks: string } | undefined;
+      if (!result.tasks && suite) result.tasks = (JSON.parse(suite.tasks) as Task[]).map(({ id, kind, prompt }) => ({ id, kind, prompt }));
       const site = process.env.AKULA_SITE_URL, token = process.env.AKULA_ADMIN_TOKEN;
       if (!site || !token) throw new Error("Set AKULA_SITE_URL and AKULA_ADMIN_TOKEN");
       const res = await fetch(`${site.replace(/\/$/, "")}/api/evals`, {
         method: "POST", headers: { "content-type": "application/json", authorization: `Bearer ${token}` },
-        body: JSON.stringify({ bundleHash: s.bundle_hash, result: JSON.parse(row.result) }),
+        body: JSON.stringify({ bundleHash: s.bundle_hash, result }),
       });
       console.log(`${res.status} ${await res.text()}`);
       if (!res.ok) process.exit(1);

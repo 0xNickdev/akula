@@ -3,13 +3,17 @@ import { ArrowRight } from "lucide-react";
 import type { Report } from "@/core/types";
 import type { CatalogRow } from "@/db/repo";
 import { COMPAT, REC, scanSummary } from "@/lib/labels";
+import { formatMultiple, tokenMultiple } from "@/core/value";
 import { EffectRow, NotMeasured } from "./EffectPlot";
 import { Pill, Status, VerdictBadge } from "./ui";
 
 export function SkillCard({ row }: { row: CatalogRow }) {
   const report = row.report ? (JSON.parse(row.report) as Report) : null;
   const scan = report?.security;
-  const effects = (report?.effect?.effects ?? []).slice(0, 3);
+  const measured = report?.effect?.effects ?? [];
+  const effects = measured.slice(0, 3);
+  const multiples = measured.map(tokenMultiple).filter((m): m is number => m !== null);
+  const cost = multiples.length ? [Math.min(...multiples), Math.max(...multiples)] as const : null;
   const rec = report ? REC[report.recommendation] : null;
   const compat = report && effects.length > 0 ? COMPAT[report.compatibility.overall] : null;
   const perms = report?.compatibility.permissions;
@@ -33,7 +37,15 @@ export function SkillCard({ row }: { row: CatalogRow }) {
         </div>
         <div className="metric metric-effect">
           <dt>Effect, pp</dt>
-          <dd>{effects.length ? effects.map((e) => <EffectRow key={e.model} e={e} />) : <NotMeasured />}</dd>
+          <dd>
+            {effects.length ? effects.map((e) => <EffectRow key={e.model} e={e} />) : <NotMeasured />}
+            {cost && (
+              <span className="metric-sub">
+                Tokens <span className="metric-data">{cost[0] === cost[1] ? formatMultiple(cost[0]) : `${formatMultiple(cost[0])}–${formatMultiple(cost[1])}`}</span>
+                {measured.length > effects.length && ` · ${measured.length - effects.length} more in the report`}
+              </span>
+            )}
+          </dd>
         </div>
         <div className="metric">
           <dt>Requires</dt>

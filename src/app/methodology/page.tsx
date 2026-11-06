@@ -1,3 +1,4 @@
+import { SCANNER } from "@/lib/measured";
 import type { Metadata } from "next";
 
 export const metadata: Metadata = { title: "Methodology" };
@@ -25,12 +26,12 @@ export default function Methodology() {
       <p>If a file cannot be read or analysed, that appears in the report: an unread file can never produce a clean result.</p>
 
       <h3>Measured detection</h3>
-      <p>We test the scanner on public labelled data. On a fresh sample of the <a href="https://github.com/lxyeternal/MalSkillBench">MalSkillBench</a> corpus that was not used for tuning (289 malicious and 300 benign skills, rules only, no model review):</p>
+      <p>We test the scanner on public labelled data. On a fresh sample of the <a href="https://github.com/lxyeternal/MalSkillBench">MalSkillBench</a> corpus that was not used for tuning ({SCANNER.malicious} malicious and {SCANNER.benign} benign skills, rules only, no model review):</p>
       <ul>
-        <li>75.8% of malicious skills were flagged, 27.0% as critical failures.</li>
-        <li>1.0% of benign skills were wrongly marked as failing, and 16.0% got at least a warning.</li>
+        <li>{SCANNER.flagged} of malicious skills were flagged, {SCANNER.failed} as critical failures.</li>
+        <li>{SCANNER.falseFail} of benign skills were wrongly marked as failing, and {SCANNER.falseFlag} got at least a warning.</li>
       </ul>
-      <p>In a separate test, six simple evasion tricks were applied to detected malicious skills. At least 98% stayed flagged after each trick, so a small share can slip through, and advanced evasion has not been tested.</p>
+      <p>In a separate test, {SCANNER.evasionTricks} simple evasion tricks were applied to detected malicious skills. At least {SCANNER.evasionKept} stayed flagged after each trick, so a small share can slip through, and advanced evasion has not been tested.</p>
       <p><b>About a quarter of malicious skills in that sample got no warning.</b> The main gap is subtle prompt injection written as ordinary prose, which patterns and code analysis cannot judge. A reviewer stage with several models is built for this class, but it is not active yet and its accuracy has not been measured. So &quot;No findings&quot; does not mean a skill is safe, and a warning does not mean it is malicious.</p>
 
       <h2>Measured effect</h2>

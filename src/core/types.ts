@@ -132,6 +132,8 @@ export interface EvalResult {
   effects: ModelEffect[];
   examples: TrialExample[];
   tokensUsed: number;
+  /** What was actually measured, so a reader can judge the tasks. Older runs do not have it. */
+  tasks?: { id: string; kind: "target" | "control"; prompt: string }[];
 }
 
 export interface AuditNote {

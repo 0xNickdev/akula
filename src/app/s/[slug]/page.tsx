@@ -4,8 +4,9 @@ import Link from "next/link";
 import { ChevronRight, ExternalLink } from "lucide-react";
 import { db } from "@/db";
 import { getSkill } from "@/db/repo";
-import type { Finding, Report } from "@/core/types";
-import { CATEGORY, COMPAT, EFFECT, REC, scanSummary, SEVERITY, shortModel, signedPp } from "@/lib/labels";
+import type { Finding, Report, TrialExample } from "@/core/types";
+import { CATEGORY, COMPAT, EFFECT, REC, scanSummary, SEVERITY, shortModel, signedPp, VALUE } from "@/lib/labels";
+import { formatMultiple, tokenMultiple, valueOf } from "@/core/value";
 import { EffectRow } from "@/components/EffectPlot";
 import { Pill, Status, VerdictBadge } from "@/components/ui";
 
@@ -41,6 +42,17 @@ function FindingItem({ f }: { f: Finding }) {
       </div>
     </details>
   );
+}
+
+/** One row per task, so a task that moved on several models is not repeated. */
+function byTask(examples: TrialExample[]) {
+  const tasks = new Map<string, { taskId: string; prompt: string; helped: boolean; rows: TrialExample[] }>();
+  for (const x of examples) {
+    const t = tasks.get(x.taskId) ?? { taskId: x.taskId, prompt: x.prompt, helped: x.kind === "helped", rows: [] };
+    t.rows.push(x);
+    tasks.set(x.taskId, t);
+  }
+  return [...tasks.values()].sort((a, b) => b.rows.length - a.rows.length);
 }
 
 function List({ label, items }: { label: string; items: string[] }) {
@@ -109,13 +121,13 @@ export default async function ReportPage({ params }: Params) {
         {ev ? (
           <>
             <p className="section-note">
-              Difference in success rate with and without the skill, in percentage points. The bar and the numbers in brackets show the 95% interval. The vertical line marks zero; gridlines are 30 pp apart.
+              Difference in success rate with and without the skill, in percentage points. The bar and the numbers in brackets show the 95% interval. The vertical line marks zero; gridlines are 50 pp apart.
               Repetitions: {ev.reps}. Sandbox: {ev.sandbox}.
               {ev.suiteOrigin === "generated" && !ev.suiteReviewed && " Tasks were generated and have not been reviewed by a person."}
             </p>
             <div className="table-scroll">
               <table className="table">
-                <thead><tr><th>Model</th><th className="col-plot">Effect</th><th>Conclusion</th><th>Without skill</th><th>With skill</th><th>Unrelated tasks</th></tr></thead>
+                <thead><tr><th>Model</th><th className="col-plot">Effect</th><th>Conclusion</th><th>Without skill</th><th>With skill</th><th>Unrelated tasks</th><th>Tokens</th></tr></thead>
                 <tbody>
                   {ev.effects.map((e) => (
                     <tr key={e.model}>
@@ -125,6 +137,7 @@ export default async function ReportPage({ params }: Params) {
                       <td className="num" data-label="Without skill">{Math.round(e.baselineRate * 100)}%</td>
                       <td className="num" data-label="With skill">{Math.round(e.skillRate * 100)}%</td>
                       <td className="num" data-label="Unrelated tasks">{e.controlDeltaPp === null ? "—" : `${signedPp(e.controlDeltaPp)} pp`}</td>
+                      <td className="num" data-label="Tokens">{tokenMultiple(e) === null ? "—" : formatMultiple(tokenMultiple(e)!)}</td>
                     </tr>
                   ))}
                 </tbody>
@@ -133,19 +146,39 @@ export default async function ReportPage({ params }: Params) {
             {ev.effects.flatMap((e) => e.notes).length > 0 && (
               <ul className="notes">{[...new Set(ev.effects.flatMap((e) => e.notes))].map((n) => <li key={n}>{n}</li>)}</ul>
             )}
+            <h3>What the gain costs</h3>
+            <ul className="compat value">
+              {ev.effects.map((e) => {
+                const v = valueOf(e);
+                return <li key={e.model}><code>{shortModel(e.model)}</code><Status tone={VALUE[v.kind].tone}>{VALUE[v.kind].label}</Status><span className="muted">{v.line}</span></li>;
+              })}
+            </ul>
             {ev.examples.length > 0 && (
               <>
                 <h3>Where the skill made the biggest difference</h3>
                 <ul className="examples">
-                  {ev.examples.map((x) => (
-                    <li key={`${x.model}-${x.taskId}`}>
-                      <Status tone={x.kind === "helped" ? "good" : "bad"}>{x.kind === "helped" ? "Helped" : "Hurt"}</Status>
-                      <span>{x.prompt}</span>
-                      <code>{shortModel(x.model)} · {Math.round(x.baselineRate * 100)}% → {Math.round(x.skillRate * 100)}%</code>
+                  {byTask(ev.examples).map((t) => (
+                    <li key={t.taskId}>
+                      <Status tone={t.helped ? "good" : "bad"}>{t.helped ? "Helped" : "Hurt"}</Status>
+                      <span>{t.prompt}</span>
+                      <span className="example-models">
+                        {t.rows.map((x) => <code key={x.model}>{shortModel(x.model)} · {Math.round(x.baselineRate * 100)}% → {Math.round(x.skillRate * 100)}%</code>)}
+                      </span>
                     </li>
                   ))}
                 </ul>
               </>
+            )}
+            {ev.tasks && ev.tasks.length > 0 && (
+              <details className="finding tasks">
+                <summary>
+                  <ChevronRight className="finding-chevron" size={16} aria-hidden />
+                  <span className="finding-title">Tasks used in this measurement: {ev.tasks.filter((t) => t.kind === "target").length} with the skill in mind, {ev.tasks.filter((t) => t.kind === "control").length} unrelated</span>
+                </summary>
+                <ol className="task-list">
+                  {ev.tasks.map((t) => <li key={t.id}><code>{t.id}</code><span>{t.prompt}</span></li>)}
+                </ol>
+              </details>
             )}
           </>
         ) : (

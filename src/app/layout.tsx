@@ -28,6 +28,8 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
             <Link className="brand" href="/"><Fin /> Akula</Link>
             <nav className="nav" aria-label="Main">
               <Link href="/catalog">Catalog</Link>
+              <Link className="nav-optional" href="/evidence">Evidence</Link>
+              <Link className="nav-optional" href="/verify">Verify</Link>
               <Link className="nav-optional" href="/methodology">Methodology</Link>
               <ThemeToggle />
               <Link className="button button-primary button-sm" href="/submit">Check a skill</Link>

@@ -1,3 +1,4 @@
+import { formatMultiple, tokenMultiple, valueOf } from "./value";
 import type { AuditNote, CompatRow, CompatStatus, EvalResult, ModelEffect, Permissions, Recommendation, Report, ScanResult } from "./types";
 
 function compatOf(e: ModelEffect): CompatRow {
@@ -32,6 +33,14 @@ export function recommend(scan: ScanResult, effect: EvalResult | null): { recomm
   }
   if (!effect.complete) reasons.push(`Run did not finish: ${effect.stoppedReason ?? "reason unknown"}.`);
   if (effect.suiteOrigin === "generated" && !effect.suiteReviewed) reasons.push("Tasks were generated and have not been reviewed by a person.");
+
+  const multiples = measured.map(tokenMultiple).filter((m): m is number => m !== null);
+  if (multiples.length > 0 && Math.max(...multiples) >= 1.5) {
+    const low = Math.min(...multiples), high = Math.max(...multiples);
+    reasons.push(`Costs ${low === high ? formatMultiple(low) : `${formatMultiple(low)} to ${formatMultiple(high)}`} the tokens of working without it.`);
+  }
+  const notNeeded = measured.filter((e) => valueOf(e).kind === "not_needed");
+  if (notNeeded.length > 0) reasons.push(`Not needed on ${notNeeded.length} of ${measured.length} measured models: they solve the tasks without it.`);
 
   const harms = measured.filter((e) => e.verdict === "harms");
   const helps = measured.filter((e) => e.verdict === "improves");

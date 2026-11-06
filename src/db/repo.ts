@@ -59,6 +59,25 @@ export function importEval(d: Database.Database, bundleHash: string, r: EvalResu
   return rows.length;
 }
 
+export interface MeasuredSkill { slug: string; name: string; author: string | null; recommendation: Recommendation; bundleHash: string; effect: EvalResult }
+
+/** Published skills with a measurement, newest evidence first. */
+export function measuredSkills(d: Database.Database): MeasuredSkill[] {
+  const rows = d.prepare(`SELECT s.slug, s.name, s.author, r.recommendation, r.report FROM skills s
+    JOIN reports r ON r.version_id = s.latest_version_id WHERE s.published = 1 ORDER BY r.updated_at DESC`).all() as { slug: string; name: string; author: string | null; recommendation: Recommendation; report: string }[];
+  return rows.flatMap((r) => {
+    const report = JSON.parse(r.report) as Report;
+    return report.effect ? [{ slug: r.slug, name: r.name, author: r.author, recommendation: r.recommendation, bundleHash: report.bundleHash, effect: report.effect }] : [];
+  });
+}
+
+export function verdictByHash(d: Database.Database, hash: string) {
+  const r = d.prepare(`SELECT s.slug, s.name, r.recommendation, sc.status FROM versions v JOIN skills s ON s.id = v.skill_id
+    LEFT JOIN reports r ON r.version_id = v.id LEFT JOIN scans sc ON sc.version_id = v.id WHERE v.bundle_hash = ? ORDER BY v.id DESC LIMIT 1`).get(hash) as
+    { slug: string; name: string; recommendation: Recommendation | null; status: string | null } | undefined;
+  return r ? { slug: r.slug, name: r.name, recommendation: r.recommendation, scan: r.status, path: `/s/${r.slug}` } : null;
+}
+
 export function saveAudit(d: Database.Database, versionId: number, note: AuditNote) {
   d.prepare("INSERT OR REPLACE INTO audits (version_id, model, note, created_at) VALUES (?,?,?,?)").run(versionId, note.model, JSON.stringify(note), now());
 }
