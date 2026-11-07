@@ -28,7 +28,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <a className="skip" href="#main">Skip to content</a>
         <header className="top">
           <div className="wrap top-row">
-            <Link className="brand" href="/"><Fin /> Akula</Link>
+            <Link className="brand" href="/"><Fin size={30} /> Akula</Link>
             <nav className="nav" aria-label="Main">
               <Link href="/catalog">Catalog</Link>
               <Link className="nav-optional" href="/evidence">Evidence</Link>
