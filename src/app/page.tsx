@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { Bot, ChevronRight, Code2, FileUp, GitBranch, Link2, Terminal, TextCursorInput } from "lucide-react";
 import { db } from "@/db";
+import { X_URL } from "@/lib/site";
 import { RULES } from "@/core/scan/rules";
 import type { ScanResult } from "@/core/types";
 import { Fin } from "@/components/Fin";
@@ -40,6 +41,7 @@ const CHECKS = [
 const FOOT = [
   { t: "Product", l: [["Catalog", "/catalog"], ["Check a skill", "/submit"]] },
   { t: "Learn", l: [["Methodology", "/methodology"], ["Set it up", "/#setup"]] },
+  { t: "Follow", l: [["X", X_URL]] },
 ];
 
 export default function Home() {

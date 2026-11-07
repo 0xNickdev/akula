@@ -186,7 +186,7 @@
 .big-foot { --accent: #8fb3ff; background: #0a0b0d; color: #fff; padding-block: clamp(40px, 6vw, 72px) 32px; }
 .big-logo { display: flex; align-items: flex-end; gap: 0.1em; margin: 0; font-size: clamp(60px, 16vw, 220px); line-height: 0.85; font-weight: 800; letter-spacing: -0.05em; }
 .big-logo svg { width: 0.98em; height: auto; color: var(--accent); }
-.big-cols { display: grid; grid-template-columns: 160px 160px minmax(0, 1fr); gap: 24px; margin-top: 44px; }
+.big-cols { display: grid; grid-template-columns: 160px 160px 160px minmax(0, 1fr); gap: 24px; margin-top: 44px; }
 .big-cols nav { display: grid; gap: 7px; align-content: start; }
 .big-cols h3 { margin: 0 0 4px; color: #a0a6b2; font-size: 13px; font-weight: 500; }
 .big-cols a { display: inline-flex; align-items: center; gap: 2px; font-size: 14px; text-decoration: none; }

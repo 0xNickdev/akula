@@ -1,3 +1,4 @@
+import { SITE_URL } from "@/lib/site";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { JetBrains_Mono, Onest } from "next/font/google";
@@ -10,6 +11,8 @@ const sans = Onest({ subsets: ["latin", "cyrillic"], variable: "--font-sans", di
 const mono = JetBrains_Mono({ subsets: ["latin", "cyrillic"], variable: "--font-mono", display: "swap" });
 
 export const metadata: Metadata = {
+  metadataBase: new URL(SITE_URL),
+  twitter: { card: "summary", site: "@AkulaApp" },
   title: { default: "Akula: verify AI agent skills", template: "%s · Akula" },
   description: "Is a skill safe, and does it actually help your agent? Security scanning and measured effect per model.",
 };
