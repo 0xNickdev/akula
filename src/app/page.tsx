@@ -40,7 +40,6 @@ const CHECKS = [
 const FOOT = [
   { t: "Product", l: [["Catalog", "/catalog"], ["Check a skill", "/submit"]] },
   { t: "Learn", l: [["Methodology", "/methodology"], ["Set it up", "/#setup"]] },
-  { t: "Legal", l: [["Terms", "/terms"], ["Privacy", "/privacy"]] },
 ];
 
 export default function Home() {

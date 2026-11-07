@@ -126,7 +126,7 @@ export function SubmitForm() {
       {error && <p className="form-error" role="alert">{error}</p>}
 
       <p className="consent">
-        By submitting you agree to the <a href="/terms">Terms</a> and confirm you may share this content. Do not include secrets or personal data. Anyone with the report link can read it.
+        By submitting you confirm you may share this content. Do not include secrets or personal data. Anyone with the report link can read it.
       </p>
 
       <div className="form-actions">

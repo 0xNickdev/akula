@@ -9,8 +9,6 @@ export function PageFoot() {
           <Link href="/evidence">Evidence</Link>
           <Link href="/verify">Verify installed skills</Link>
           <Link href="/methodology">How we check</Link>
-          <Link href="/terms">Terms</Link>
-          <Link href="/privacy">Privacy</Link>
         </span>
       </div>
     </footer>
