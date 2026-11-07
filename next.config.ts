@@ -17,6 +17,14 @@ const config: NextConfig = {
   serverExternalPackages: ["better-sqlite3"],
   poweredByHeader: false,
   turbopack: { root: import.meta.dirname },
+  async redirects() {
+    return [{
+      source: "/:path*",
+      has: [{ type: "host", value: "www.akula.tools" }],
+      destination: "https://akula.tools/:path*",
+      permanent: true,
+    }];
+  },
   async headers() {
     return [{
       source: "/(.*)",

@@ -7,7 +7,7 @@ import { homedir } from "node:os";
 import { join, relative, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 
-const SITE = (process.env.AKULA_URL || "https://akula-production.up.railway.app").replace(/\/$/, "");
+const SITE = (process.env.AKULA_URL || "https://akula.tools").replace(/\/$/, "");
 const SKIP = new Set(["node_modules", ".git", "dist", "build", ".next", "__pycache__", ".venv", "vendor", ".DS_Store"]);
 const sha256 = (data) => createHash("sha256").update(data).digest("hex");
 
