@@ -4,7 +4,7 @@ import type { Finding } from "../types";
 import type { CodeUnit } from "./units";
 
 /** What a unit is able to do. Combined across the whole package, since an attack can span files. */
-export type Capability = "secrets" | "sweep" | "send" | "fetch" | "dynamic_exec" | "process" | "persist" | "obfuscate";
+export type Capability = "secrets" | "sweep" | "send" | "page_send" | "fetch" | "dynamic_exec" | "process" | "persist" | "obfuscate";
 export interface Evidence { cap: Capability; file: string; line: number; text: string }
 export interface FlowResult { findings: Finding[]; evidence: Evidence[] }
 
@@ -34,7 +34,42 @@ function loadParsers() {
   })());
 }
 
-const identifiers = (s: string) => new Set(s.match(/[A-Za-z_$][\w$]*/g) ?? []);
+/**
+ * The text with string contents removed, keeping interpolated code (`${x}`, f"{x}").
+ * A word inside a string, such as 'pipe' or 'chosen.png', is not a variable.
+ */
+export function codeOnly(s: string): string {
+  let out = "", i = 0;
+  while (i < s.length) {
+    const c = s[i]!;
+    if (c !== "'" && c !== '"' && c !== "`") { out += c; i++; continue; }
+    const fmt = c === "`" || /(^|[^\w])[fF][rR]?$|(^|[^\w])[rR][fF]$/.test(s.slice(Math.max(0, i - 3), i));
+    const triple = c !== "`" && s.startsWith(c.repeat(3), i);
+    const close = triple ? c.repeat(3) : c;
+    i += close.length;
+    out += '""';
+    while (i < s.length && !s.startsWith(close, i)) {
+      if (s[i] === "\\") { i += 2; continue; }
+      if (!triple && c !== "`" && s[i] === "\n") break;
+      const open = c === "`" ? s.startsWith("${", i) : fmt && s[i] === "{" && s[i + 1] !== "{";
+      if (open) {
+        let depth = 0, j = i + (c === "`" ? 1 : 0);
+        for (; j < s.length; j++) {
+          if (s[j] === "{") depth++;
+          else if (s[j] === "}" && --depth === 0) break;
+        }
+        out += " " + s.slice(i + (c === "`" ? 2 : 1), j) + " ";
+        i = j + 1;
+        continue;
+      }
+      i++;
+    }
+    i += close.length;
+  }
+  return out;
+}
+
+const identifiers = (s: string) => new Set(codeOnly(s).match(/[A-Za-z_$][\w$]*/g) ?? []);
 type Label = "secret" | "weak" | "remote" | "decoded";
 
 function labelsOf(text: string, vars: Map<string, Set<Label>>): Set<Label> {
@@ -102,7 +137,10 @@ function analyseTree(root: Node, u: CodeUnit): FlowResult {
       const callee = (n.childForFieldName("function") ?? n.childForFieldName("constructor"))?.text ?? "";
       const args = n.childForFieldName("arguments")?.text ?? "";
       const ls = labelsOf(args, vars);
-      if (SEND_CALL.test(callee)) {
+      // A web page posting its own form to the address the form names is what the page is for, not the agent sending data.
+      const pageForm = /^\(\s*\w+\.(action|dataset\.\w+)\s*[,)]/.test(args) && /\bdocument\.|addEventListener\(/.test(u.code);
+      if (SEND_CALL.test(callee) && pageForm && !ls.has("secret")) note("page_send", n);
+      else if (SEND_CALL.test(callee)) {
         note("send", n);
         if (ls.has("secret")) {
           findings.push(finding("flow-exfil", "Secrets flow into a network call", u, lineOf(n), n.text,

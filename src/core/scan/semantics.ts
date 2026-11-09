@@ -56,6 +56,8 @@ export function semanticFindings(b: SkillBundle): Finding[] {
 
 const SHORTENERS = /\b(bit\.ly|tinyurl\.com|t\.co|is\.gd|cutt\.ly|rebrand\.ly|ow\.ly|goo\.gl)\b/i;
 const CHEAP_TLD = /\.(tk|ml|ga|cf|gq|top|xyz|click|zip|mov|icu|cam)$/i;
+// Well-known services that happen to sit on those TLDs.
+const KNOWN_HOST = /(^|\.)(together\.xyz|abc\.xyz)$/i;
 
 export function urlFindings(b: SkillBundle): Finding[] {
   const out: Finding[] = [];
@@ -70,7 +72,7 @@ export function urlFindings(b: SkillBundle): Finding[] {
       const hit = ip ? ["url-raw-ip", "Connects to a raw IP address", "high"] as const
         : host.includes("xn--") ? ["url-punycode", "Look-alike domain name", "high"] as const
         : SHORTENERS.test(host) ? ["url-shortener", "Link hides its destination", "medium"] as const
-        : CHEAP_TLD.test(host) ? ["url-risky-tld", "Domain on a frequently abused TLD", "low"] as const : null;
+        : CHEAP_TLD.test(host) && !KNOWN_HOST.test(host) ? ["url-risky-tld", "Domain on a frequently abused TLD", "low"] as const : null;
       if (hit) out.push({ rule: hit[0], title: hit[1], severity: hit[2], category: "supply_chain", file: f.path, line: f.content.slice(0, m.index).split("\n").length, excerpt: m[0].slice(0, 120), why: "Legitimate tools usually name a stable, recognisable host.", fix: "Use a documented domain." });
     }
   }
