@@ -84,7 +84,7 @@ export default function Home() {
         <div className="cta">
           <div>
             <h2 id="cta-title">Bring your skill.</h2>
-            <p>A static report takes seconds, stays on an unlisted link and runs none of your code.</p>
+            <p>A static report takes seconds and runs none of your code. Skills from public GitHub repositories are then measured and join the catalog.</p>
             <div className="cta-actions">
               <Link className="button button-primary" href="/submit">Check a skill</Link>
               <Link className="button" href="/catalog">Browse catalog</Link>

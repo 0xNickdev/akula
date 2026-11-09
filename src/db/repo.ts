@@ -201,8 +201,18 @@ export function updateMeasurement(d: Database.Database, id: string, u: { progres
   return r.changes > 0;
 }
 
-export function finishMeasurement(d: Database.Database, bundleHash: string) {
-  d.prepare("UPDATE measurements SET status='done', progress=NULL, lease_until=NULL, updated_at=? WHERE bundle_hash=?").run(now(), bundleHash);
+/** Returns true when the result answered a queued measurement, as opposed to a manual import. */
+export function finishMeasurement(d: Database.Database, bundleHash: string): boolean {
+  return d.prepare("UPDATE measurements SET status='done', progress=NULL, lease_until=NULL, updated_at=? WHERE bundle_hash=?").run(now(), bundleHash).changes > 0;
+}
+
+/**
+ * A measured skill from a public GitHub repository joins the catalog, so the next visitor finds it already checked.
+ * Pasted or uploaded content may be private and stays on its unlisted link.
+ */
+export function publishMeasured(d: Database.Database, bundleHash: string): number {
+  return d.prepare(`UPDATE skills SET published = 1, updated_at = ? WHERE published = 0 AND source_key LIKE 'gh:%'
+    AND latest_version_id IN (SELECT id FROM versions WHERE bundle_hash = ?)`).run(now(), bundleHash).changes;
 }
 
 export function measurementOf(d: Database.Database, bundleHash: string): (Measurement & { ahead: number }) | null {

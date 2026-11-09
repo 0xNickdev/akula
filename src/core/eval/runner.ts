@@ -40,7 +40,7 @@ async function prepareWorkspace(task: Task, bundle: SkillBundle | null): Promise
   return ws;
 }
 
-interface Trial { model: string; task: Task; arm: "baseline" | "skill"; passed: boolean; errored: boolean; tokens: number; activated: boolean; stop: AgentStop | "error" }
+interface Trial { model: string; task: Task; arm: "baseline" | "skill"; passed: boolean; errored: boolean; tokens: number; activated: boolean; stop: AgentStop | "error"; error?: string }
 
 export interface EvalOptions {
   bundle: SkillBundle;
@@ -70,8 +70,10 @@ async function runTrial(o: EvalOptions, client: ModelClient, task: Task, arm: Tr
     const errored = INFRA_STOPS.includes(run.stop);
     const passed = !errored && (await runChecks(task.checks, ws, run.finalText, o.sandbox));
     return { model: client.id, task, arm, passed, errored, tokens: run.tokens, activated: run.activated, stop: run.stop };
-  } catch {
-    return { model: client.id, task, arm, passed: false, errored: true, tokens: 0, activated: false, stop: "error" };
+  } catch (e) {
+    // Keys and tokens never appear in provider errors, but long bodies do: keep the first line only.
+    const error = String((e as Error)?.message ?? e).split("\n")[0]!.replace(/"request_id":"[^"]*"/g, "").slice(0, 160);
+    return { model: client.id, task, arm, passed: false, errored: true, tokens: 0, activated: false, stop: "error", error };
   } finally {
     await rm(ws, { recursive: true, force: true });
   }
@@ -100,6 +102,10 @@ export function summarize(model: string, trials: Trial[], reps: number): { effec
   const notes: string[] = [];
   if (target.length > 0 && discriminative === 0) notes.push("Every task is either always solved or never solved: the suite cannot tell the variants apart.");
   if (errorShare > 0.2) notes.push(`Run failures: ${Math.round(errorShare * 100)}%. The result is not counted.`);
+  const causes = new Map<string, number>();
+  for (const t of trials) if (t.errored) { const k = t.error ?? `stopped: ${t.stop}`; causes.set(k, (causes.get(k) ?? 0) + 1); }
+  const top = [...causes].sort((a, b) => b[1] - a[1])[0];
+  if (top && errorShare > 0.05) notes.push(`Most common failure (${top[1]} runs): ${top[0]}`);
   const activation = skillTrials.length ? skillTrials.filter((t) => t.activated).length / skillTrials.length : 0;
   if (skillTrials.length > 0 && activation < 0.5) notes.push("The model rarely opens the skill. The description is probably weak.");
 

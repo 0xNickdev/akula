@@ -43,7 +43,7 @@ const TABS = {
     steps: [
       { t: "Open the check page.", d: "Paste a GitHub link, the SKILL.md text, or upload the files." },
       { t: "Wait a few seconds.", d: "Static analysis runs without executing anything." },
-      { t: "Read the report.", d: "It stays on an unlisted link and is not added to the catalog." },
+      { t: "Read the report.", d: "Skills from public GitHub repositories are measured and added to the catalog; pasted ones stay unlisted." },
     ],
   },
   cli: {

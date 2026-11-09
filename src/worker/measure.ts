@@ -3,7 +3,7 @@ import { createClient, costUsd } from "@/core/eval/models";
 import { createSandbox } from "@/core/eval/sandbox";
 import { generateSuite } from "@/core/eval/generate";
 import { runEval } from "@/core/eval/runner";
-import { latestSuite, refreshReport, saveEval, saveSuite, saveVersion } from "@/db/repo";
+import { latestSuite, saveEval, saveSuite, saveVersion } from "@/db/repo";
 import type { EvalResult, SkillBundle } from "@/core/types";
 
 /**
@@ -58,9 +58,25 @@ async function api(c: MeasureConfig, path: string, body?: unknown): Promise<Resp
   });
 }
 
+/** A tiny request per model. A provider that is down or out of credit is left out instead of failing every run. */
+export async function liveModels(models: string[], log = console.log): Promise<string[]> {
+  const ok: string[] = [];
+  for (const m of models) {
+    try {
+      await createClient(m).complete("Reply with the word ok.", "ok");
+      ok.push(m);
+    } catch (e) {
+      log(`[measure] ${m} unavailable: ${String((e as Error).message).split("\n")[0]!.slice(0, 160)}`);
+    }
+  }
+  return ok;
+}
+
 export async function measureOnce(d: Database.Database, c: MeasureConfig, log = console.log): Promise<"empty" | "budget" | "done" | "failed"> {
   const budget = allowance(c, spentThisMonth(d));
   if (budget <= 0) return "budget";
+  const models = await liveModels(c.models, log);
+  if (models.length === 0) return "budget";
   const res = await api(c, "/api/measure/claim");
   if (res.status === 204) return "empty";
   if (!res.ok) throw new Error(`Claim failed: ${res.status} ${await res.text()}`);
@@ -72,16 +88,17 @@ export async function measureOnce(d: Database.Database, c: MeasureConfig, log = 
     let suite = latestSuite(d, v.skillId);
     if (!suite) {
       await report({ progress: "Writing tasks" });
-      const g = await generateSuite(job.bundle, createClient(c.suiteModel));
+      const writer = models.includes(c.suiteModel) ? c.suiteModel : models[0]!;
+      const g = await generateSuite(job.bundle, createClient(writer));
       // Generation tokens are not split by direction, so they are priced as output: the dearer side.
-      spent += costUsd(c.suiteModel, 0, g.tokens);
+      spent += costUsd(writer, 0, g.tokens);
       if (g.suite.tasks.filter((t) => t.kind === "target").length < 3) throw new Error("Could not write enough gradable tasks for this skill.");
       suite = g.suite;
       saveSuite(d, v.skillId, suite);
     }
     let last = 0;
     const result: EvalResult = await runEval({
-      bundle: job.bundle, suite, clients: c.models.map((m) => createClient(m)), sandbox: createSandbox(),
+      bundle: job.bundle, suite, clients: models.map((m) => createClient(m)), sandbox: createSandbox(),
       reps: c.reps, concurrency: c.concurrency, tokenBudget: 50_000_000,
       usdBudget: Math.max(0.05, budget - spent), price: costUsd,
       onProgress: (done, total) => {
@@ -91,8 +108,16 @@ export async function measureOnce(d: Database.Database, c: MeasureConfig, log = 
       },
     });
     spent += result.costUsd ?? 0;
+    // Kept here so a failed upload can be resent without paying again. The report itself is built on the site,
+    // which holds the security scan; this host has none for submitted skills.
     saveEval(d, v.versionId, result);
-    refreshReport(d, v.versionId);
+    const usable = result.effects.filter((e) => e.trials > 0 && e.erroredTrials / e.trials <= 0.2);
+    if (usable.length === 0) {
+      const cause = result.effects.flatMap((e) => e.notes).find((n) => n.startsWith("Most common failure")) ?? "";
+      await report({ error: `Most runs failed, so nothing was published. ${cause}`.slice(0, 280) });
+      log(`[measure] ${job.bundleHash.slice(0, 12)} unusable, $${spent.toFixed(2)}: ${cause}`);
+      return "failed";
+    }
     if (!result.complete) {
       await report({ error: `Stopped before the end: ${result.stoppedReason ?? "reason unknown"}.` });
       log(`[measure] ${job.bundleHash.slice(0, 12)} incomplete, $${spent.toFixed(2)}`);

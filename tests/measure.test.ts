@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { openDb } from "@/db";
-import { claimMeasurement, finishMeasurement, measurementOf, requestMeasurement, saveEval, saveScan, saveVersion, updateMeasurement } from "@/db/repo";
+import { claimMeasurement, finishMeasurement, measurementOf, publishMeasured, requestMeasurement, saveEval, saveScan, saveVersion, updateMeasurement } from "@/db/repo";
 import { scanBundle } from "@/core/scan/scan";
 import { deepScan } from "@/core/scan/deep";
 import { costUsd } from "@/core/eval/models";
@@ -82,5 +82,17 @@ describe("spending", () => {
   it("prices unknown models as expensive", () => {
     expect(costUsd("anthropic:claude-haiku-5-5", 1e6, 1e6)).toBeCloseTo(0.6);
     expect(costUsd("someone:new-model", 1e6, 0)).toBeGreaterThanOrEqual(10);
+  });
+});
+
+describe("catalog after measurement", () => {
+  it("publishes a measured GitHub skill but never a pasted one", () => {
+    const d = openDb(":memory:");
+    const gh = { ...bundle("From GitHub."), source: { kind: "github" as const, owner: "o", repo: "r", path: "skills/x", ref: "main" } };
+    const g = saveVersion(d, gh as never);
+    const p = saveVersion(d, bundle("Pasted."));
+    const hashOf = (id: number) => (d.prepare("SELECT bundle_hash h FROM versions WHERE id = ?").get(id) as { h: string }).h;
+    expect(publishMeasured(d, hashOf(g.versionId))).toBe(1);
+    expect(publishMeasured(d, hashOf(p.versionId))).toBe(0);
   });
 });
