@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { openDb } from "@/db";
-import { claimMeasurement, finishMeasurement, measurementOf, publishMeasured, queueUnmeasured, refreshReport, requestMeasurement, saveEval, saveScan, saveVersion, updateMeasurement } from "@/db/repo";
+import { claimMeasurement, finishMeasurement, measurementOf, publishMeasured, queueUnmeasured, refreshReport, releaseRunningMeasurements, requestMeasurement, saveEval, saveScan, saveVersion, updateMeasurement } from "@/db/repo";
 import { scanBundle } from "@/core/scan/scan";
 import { deepScan } from "@/core/scan/deep";
 import { costUsd } from "@/core/eval/models";
@@ -149,5 +149,16 @@ describe("backfill", () => {
     const m = add(d, "three"); saveEval(d, m.versionId, result());
     expect(queueUnmeasured(d)).toBe(2);
     expect(queueUnmeasured(d)).toBe(0);
+  });
+});
+
+describe("restarts", () => {
+  it("puts a measurement cut off by a restart back in line", () => {
+    const d = openDb(":memory:");
+    requestMeasurement(d, add(d, "one").versionId, "c1", 10);
+    const m = claimMeasurement(d)!;
+    expect(claimMeasurement(d)).toBeNull();
+    expect(releaseRunningMeasurements(d)).toBe(1);
+    expect(claimMeasurement(d)?.id).toBe(m.id);
   });
 });

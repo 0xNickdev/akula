@@ -150,6 +150,11 @@ export async function measureOnce(d: Database.Database, c: MeasureConfig, log = 
 
 export async function measureLoop(d: Database.Database, c: MeasureConfig, stop: () => boolean) {
   console.log(`[measure] started: ${c.models.join(", ")}; ${c.slots} at a time; $${c.monthlyUsd}/month, $${c.runUsd}/run; spent this month $${spentThisMonth(d).toFixed(2)}`);
+  // Whatever this host was measuring before a restart was cut off: put it back in line before taking new work.
+  try {
+    const r = await api(c, "/api/measure/release");
+    if (r.ok) console.log(`[measure] released after restart: ${((await r.json()) as { released: number }).released}`);
+  } catch (e) { console.error("[measure] release failed:", (e as Error).message); }
   // Slots start a few seconds apart so they do not claim and check providers in the same instant.
   await Promise.all(Array.from({ length: c.slots }, async (_, i) => {
     for (let t = 0; t < i * 5000 && !stop(); t += 1000) await new Promise((r) => setTimeout(r, 1000));

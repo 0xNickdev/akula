@@ -206,6 +206,11 @@ export function clearMeasurementQueue(d: Database.Database): number {
   return d.prepare("DELETE FROM measurements WHERE status IN ('queued', 'running')").run().changes;
 }
 
+/** The eval host calls this when it starts: anything still marked running was cut off by a restart, so it goes back first in line. */
+export function releaseRunningMeasurements(d: Database.Database): number {
+  return d.prepare("UPDATE measurements SET status='queued', progress=NULL, lease_until=NULL, updated_at=? WHERE status='running'").run(now()).changes;
+}
+
 export function claimMeasurement(d: Database.Database): (Measurement & { bundle: SkillBundle; name: string }) | null {
   return d.transaction(() => {
     const t = Date.now();
