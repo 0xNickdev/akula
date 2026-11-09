@@ -15,7 +15,8 @@ const add = (d: ReturnType<typeof openDb>, body: string) => {
   saveScan(d, v.versionId, scanBundle(b));
   return v;
 };
-const result = (complete = true): EvalResult => ({ suiteId: "s", suiteOrigin: "generated", suiteReviewed: false, reps: 3, sandbox: "docker", complete, stoppedReason: complete ? null : "x", effects: [], examples: [], tokensUsed: 1 });
+const effect = (errored: number) => ({ model: "m", verdict: "no_effect" as const, deltaPp: 0, ciLowPp: 0, ciHighPp: 0, baselineRate: 0.5, skillRate: 0.5, controlDeltaPp: null, activationRate: 1, tasks: 8, trials: 10, erroredTrials: errored, discriminativeTasks: 4, tokensBaseline: 1, tokensSkill: 1, notes: [] });
+const result = (complete = true): EvalResult => ({ suiteId: "s", suiteOrigin: "generated", suiteReviewed: false, reps: 3, sandbox: "docker", complete, stoppedReason: complete ? null : "x", effects: [effect(0)], examples: [], tokensUsed: 1 });
 
 describe("measurement queue", () => {
   it("queues once per bundle and tells the eval host what to run", () => {
@@ -114,5 +115,18 @@ describe("retries and generated tasks", () => {
     const good = { id: "a-task", kind: "target", prompt: "Do the thing well.", fixtures: {}, checks: [{ type: "file_exists", path: "x" }] };
     const bad = { ...good, id: "b-task", checks: Array.from({ length: 20 }, () => ({ type: "file_exists", path: "x" })) };
     expect(parseSuiteJson(JSON.stringify({ tasks: [good, bad] })).tasks.map((t) => t.id)).toEqual(["a-task"]);
+  });
+});
+
+describe("broken runs", () => {
+  const broken = (): EvalResult => ({ ...result(), effects: [effect(9)] });
+  it("measures again when the earlier run was broken by provider failures", () => {
+    const d = openDb(":memory:");
+    const v = add(d, "one");
+    requestMeasurement(d, v.versionId, "c1", 10);
+    const m = claimMeasurement(d)!;
+    saveEval(d, v.versionId, broken());
+    finishMeasurement(d, m.bundle_hash);
+    expect(requestMeasurement(d, v.versionId, "c1", 10)).toBe("queued");
   });
 });

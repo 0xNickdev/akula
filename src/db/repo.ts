@@ -153,13 +153,17 @@ export type MeasureRequest = "queued" | "already" | "copied" | "limit" | "skippe
 const MEASURE_LEASE_MS = 3 * 3600_000;
 const MEASURE_ATTEMPTS = 2;
 
-/** Copies a finished measurement of identical content to this version, if one exists anywhere. */
+/** A finished run where at least one model ran cleanly. A run broken by provider failures measured nothing. */
+export const usableEval = (r: EvalResult) => r.complete && r.effects.some((e) => e.trials > 0 && e.erroredTrials / e.trials <= 0.2);
+
+/** Copies a usable measurement of identical content to this version, if one exists anywhere. */
 function copyKnownEval(d: Database.Database, versionId: number, bundleHash: string): boolean {
   const rows = d.prepare(`SELECT e.result FROM eval_runs e JOIN versions v ON v.id = e.version_id WHERE v.bundle_hash = ? ORDER BY e.id DESC`).all(bundleHash) as { result: string }[];
-  const done = rows.map((r) => JSON.parse(r.result) as EvalResult).find((r) => r.complete);
+  const done = rows.map((r) => JSON.parse(r.result) as EvalResult).find(usableEval);
   if (!done) return false;
-  const mine = d.prepare("SELECT COUNT(*) n FROM eval_runs WHERE version_id = ?").get(versionId) as { n: number };
-  if (mine.n === 0) { saveEval(d, versionId, done); refreshReport(d, versionId); }
+  const latest = d.prepare("SELECT result FROM eval_runs WHERE version_id = ? ORDER BY id DESC LIMIT 1").get(versionId) as { result: string } | undefined;
+  if (!latest || !usableEval(JSON.parse(latest.result) as EvalResult)) { saveEval(d, versionId, done); refreshReport(d, versionId); }
+  publishMeasured(d, bundleHash);
   return true;
 }
 
@@ -169,7 +173,8 @@ export function requestMeasurement(d: Database.Database, versionId: number, clie
     if (copyKnownEval(d, versionId, v.bundle_hash)) return "copied";
     const existing = d.prepare("SELECT id, status, updated_at FROM measurements WHERE bundle_hash = ?").get(v.bundle_hash) as { id: string; status: string; updated_at: string } | undefined;
     // A failed measurement may be asked for again after an hour; it counts against the visitor's daily limit.
-    const retry = existing?.status === "failed" && Date.parse(existing.updated_at) < Date.now() - 3600_000;
+    // A "done" measurement without a usable result (every model failed) is measured again at once.
+    const retry = (existing?.status === "failed" && Date.parse(existing.updated_at) < Date.now() - 3600_000) || existing?.status === "done";
     if (existing && !retry) return "already";
     // A skill that failed the security check is never run: it would execute an attack, and the verdict is already Do not use.
     const scan = d.prepare("SELECT status FROM scans WHERE version_id = ?").get(versionId) as { status: string } | undefined;
