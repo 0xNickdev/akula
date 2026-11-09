@@ -156,7 +156,7 @@ ul { margin: 0; padding: 0; list-style: none; }
 
 /* Submit */
 .panel { display: grid; gap: 18px; padding: 20px; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); }
-.tabs { display: flex; gap: 4px; border-bottom: 1px solid var(--line); overflow-x: auto; }
+.tabs { display: flex; gap: 4px; border-bottom: 1px solid var(--line); }
 .tab { background: none; border: 0; border-bottom: 2px solid transparent; margin-bottom: -1px; color: var(--muted); padding: 8px 12px; font: 500 14px/1.3 var(--font-sans), sans-serif; cursor: pointer; white-space: nowrap; }
 .tab:hover { color: var(--text); }
 .tab[aria-selected="true"] { color: var(--text); border-bottom-color: var(--accent); }
@@ -164,8 +164,11 @@ ul { margin: 0; padding: 0; list-style: none; }
 .drop { display: flex; align-items: center; justify-content: center; gap: 10px; padding: 36px 16px; border: 1px dashed var(--line-strong); border-radius: var(--radius-sm); cursor: pointer; color: var(--muted); }
 .drop:hover, .drop:focus-within { border-color: var(--accent); color: var(--text); }
 .choices { display: grid; gap: 4px; max-height: 240px; overflow: auto; }
-.choice { width: 100%; text-align: left; background: var(--bg); color: var(--text); border: 1px solid var(--line); border-radius: 6px; padding: 7px 10px; cursor: pointer; font: 400 12.5px/1.4 var(--font-mono), monospace; overflow-wrap: anywhere; }
-.choice:hover { border-color: var(--accent); }
+.choice { width: 100%; display: flex; align-items: center; justify-content: space-between; gap: 12px; text-align: left; background: var(--bg); color: var(--text); border: 1px solid var(--line); border-radius: 6px; padding: 9px 12px; cursor: pointer; font: 400 12.5px/1.4 var(--font-mono), monospace; }
+.choice-path { overflow-wrap: anywhere; min-width: 0; }
+.choice-go { flex: none; display: inline-flex; align-items: center; gap: 4px; color: var(--accent); font: 500 13px/1 var(--font-sans), sans-serif; }
+.choice:hover, .choice:focus-visible { border-color: var(--accent); }
+.choice:disabled { opacity: .55; cursor: progress; }
 .form-error { color: var(--text); font-size: 14px; padding: 10px 12px; background: var(--surface-2); border: 1px solid var(--line-strong); border-radius: var(--radius-sm); }
 .form-actions { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
 .form-status { color: var(--muted); font-size: 13.5px; }

@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { LoaderCircle, Upload } from "lucide-react";
+import { ArrowRight, LoaderCircle, Upload } from "lucide-react";
 
 type Mode = "link" | "text" | "files";
 interface FileIn { path: string; content: string }
@@ -62,6 +62,7 @@ export function SubmitForm() {
     e.preventDefault();
     if (mode === "link") {
       if (!url.trim()) return setError("Paste a link to a repository or a skill folder");
+      if (candidates.length) return setError("Choose one of the skills above to check it");
       void send({ url });
     } else if (mode === "text") {
       if (!text.trim()) return setError("Paste the contents of SKILL.md");
@@ -93,7 +94,7 @@ export function SubmitForm() {
       {mode === "link" && (
         <label className="field">
           <span>Repository or skill folder</span>
-          <input className="input" type="url" inputMode="url" autoComplete="off" spellCheck={false} placeholder="https://github.com/owner/repo/tree/main/skills/name" value={url} onChange={(e) => setUrl(e.target.value)} />
+          <input className="input" type="url" inputMode="url" autoComplete="off" spellCheck={false} placeholder="https://github.com/owner/repo/tree/main/skills/name" value={url} onChange={(e) => { setUrl(e.target.value); setCandidates([]); setError(null); }} />
         </label>
       )}
       {mode === "text" && (
@@ -114,10 +115,15 @@ export function SubmitForm() {
 
       {candidates.length > 0 && (
         <div className="field">
-          <span>The repository contains several skills. Choose one:</span>
+          <span>This repository has {candidates.length} skills. Click one to check it:</span>
           <ul className="choices">
             {candidates.map((c) => (
-              <li key={c}><button type="button" className="choice" onClick={() => void send({ url, path: c.replace(/\/?SKILL\.md$/, "") })}>{c}</button></li>
+              <li key={c}>
+                <button type="button" className="choice" disabled={busy} onClick={() => void send({ url, path: c.replace(/\/?SKILL\.md$/, "") })}>
+                  <span className="choice-path">{c.replace(/\/?SKILL\.md$/, "") || "(repository root)"}</span>
+                  <span className="choice-go" aria-hidden>Check <ArrowRight size={14} /></span>
+                </button>
+              </li>
             ))}
           </ul>
         </div>
