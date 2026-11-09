@@ -14,6 +14,8 @@ export interface MeasureConfig {
   site: string; token: string;
   models: string[]; suiteModel: string;
   monthlyUsd: number; runUsd: number; reps: number; concurrency: number;
+  /** Measurements that run at the same time. */
+  slots: number;
 }
 
 export function measureConfig(env: NodeJS.ProcessEnv = process.env): MeasureConfig {
@@ -28,6 +30,7 @@ export function measureConfig(env: NodeJS.ProcessEnv = process.env): MeasureConf
     runUsd: Number(env.AKULA_RUN_USD || 5),
     reps: Number(env.AKULA_MEASURE_REPS || 3),
     concurrency: Number(env.AKULA_MEASURE_CONCURRENCY || 4),
+    slots: Math.max(1, Number(env.AKULA_MEASURE_SLOTS || 1)),
   };
 }
 
@@ -73,9 +76,11 @@ export async function liveModels(models: string[], log = console.log): Promise<s
 }
 
 let live: { at: number; models: string[] } | null = null;
+/** Money set aside by measurements still running, so parallel runs cannot overspend the month together. */
+let reserved = 0;
 
 export async function measureOnce(d: Database.Database, c: MeasureConfig, log = console.log): Promise<"empty" | "budget" | "done" | "failed"> {
-  const budget = allowance(c, spentThisMonth(d));
+  const budget = allowance(c, spentThisMonth(d) + reserved);
   if (budget <= 0) return "budget";
   // Checked at most every ten minutes, so an idle queue does not keep calling the providers.
   if (!live || Date.now() - live.at > 10 * 60_000) live = { at: Date.now(), models: await liveModels(c.models, log) };
@@ -85,6 +90,7 @@ export async function measureOnce(d: Database.Database, c: MeasureConfig, log = 
   if (res.status === 204) return "empty";
   if (!res.ok) throw new Error(`Claim failed: ${res.status} ${await res.text()}`);
   const job = (await res.json()) as Claim;
+  reserved += budget;
   const report = (u: { progress: string } | { error: string }) => api(c, `/api/measure/${job.id}`, u).catch(() => undefined);
   let spent = 0;
   try {
@@ -137,12 +143,21 @@ export async function measureOnce(d: Database.Database, c: MeasureConfig, log = 
     log(`[measure] ${job.bundleHash.slice(0, 12)} failed: ${(e as Error).message}`);
     return "failed";
   } finally {
+    reserved -= budget;
     addSpend(d, spent);
   }
 }
 
 export async function measureLoop(d: Database.Database, c: MeasureConfig, stop: () => boolean) {
-  console.log(`[measure] started: ${c.models.join(", ")}; $${c.monthlyUsd}/month, $${c.runUsd}/run; spent this month $${spentThisMonth(d).toFixed(2)}`);
+  console.log(`[measure] started: ${c.models.join(", ")}; ${c.slots} at a time; $${c.monthlyUsd}/month, $${c.runUsd}/run; spent this month $${spentThisMonth(d).toFixed(2)}`);
+  // Slots start a few seconds apart so they do not claim and check providers in the same instant.
+  await Promise.all(Array.from({ length: c.slots }, async (_, i) => {
+    for (let t = 0; t < i * 5000 && !stop(); t += 1000) await new Promise((r) => setTimeout(r, 1000));
+    await slot(d, c, stop);
+  }));
+}
+
+async function slot(d: Database.Database, c: MeasureConfig, stop: () => boolean) {
   while (!stop()) {
     let wait = 30_000;
     try {
