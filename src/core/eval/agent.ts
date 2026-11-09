@@ -76,8 +76,8 @@ export interface AgentOptions {
   skillFile?: string;
   maxSteps?: number;
   commandTimeoutMs?: number;
-  /** Returns false once the shared token budget is spent. */
-  spend?: (tokens: number) => boolean;
+  /** Returns false once the shared budget is spent. Input and output are priced differently. */
+  spend?: (inputTokens: number, outputTokens: number) => boolean;
   /** Replaces the default tools, for runs where the agent must not be told about the sandbox. */
   tools?: ToolDef[];
   /** Sees every tool call before it runs. */
@@ -92,7 +92,7 @@ export async function runAgent(o: AgentOptions): Promise<AgentRun> {
     const used = t.inputTokens + t.outputTokens;
     tokens += used;
     if (t.text) finalText = t.text;
-    return o.spend ? o.spend(used) : true;
+    return o.spend ? o.spend(t.inputTokens, t.outputTokens) : true;
   };
 
   let turn = await session.start(o.prompt);

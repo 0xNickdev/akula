@@ -3,12 +3,13 @@ import { notFound } from "next/navigation";
 import Link from "next/link";
 import { ChevronRight, ExternalLink } from "lucide-react";
 import { db } from "@/db";
-import { getSkill } from "@/db/repo";
+import { getSkill, measurementOf } from "@/db/repo";
 import type { Finding, Report, TrialExample } from "@/core/types";
 import { CATEGORY, COMPAT, EFFECT, REC, scanSummary, SEVERITY, shortModel, signedPp, VALUE } from "@/lib/labels";
 import { formatMultiple, tokenMultiple, valueOf } from "@/core/value";
 import { EffectRow } from "@/components/EffectPlot";
 import { Pill, Status, VerdictBadge } from "@/components/ui";
+import { MeasureStatus, type MeasureView } from "@/components/MeasureStatus";
 
 export const dynamic = "force-dynamic";
 
@@ -68,6 +69,10 @@ export default async function ReportPage({ params }: Params) {
   const s = getSkill(db(), (await params).slug);
   if (!s?.report) notFound();
   const r = JSON.parse(s.report) as Report;
+  const mrow = s.bundle_hash ? measurementOf(db(), s.bundle_hash) : null;
+  const measure: MeasureView = mrow && mrow.status !== "done"
+    ? { status: mrow.status, ahead: mrow.ahead, progress: mrow.progress, error: mrow.error }
+    : { status: r.security.status === "fail" ? "unsafe" : "none" };
   const rec = REC[r.recommendation];
   const summary = scanSummary(r.security);
   const sec = r.security;
@@ -182,9 +187,7 @@ export default async function ReportPage({ params }: Params) {
             )}
           </>
         ) : (
-          <div className="unmeasured">
-            <p><b>This version has not been measured.</b> We do not know whether the skill helps an agent. The recommendation rests on static analysis only.</p>
-          </div>
+          <MeasureStatus m={measure} />
         )}
       </section>
 

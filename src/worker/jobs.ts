@@ -9,7 +9,7 @@ import { createSandbox } from "@/core/eval/sandbox";
 import { generateSuite } from "@/core/eval/generate";
 import { runEval } from "@/core/eval/runner";
 import { auditText } from "@/core/audit/llmAudit";
-import { bundleOf, jobProgress, latestSuite, refreshReport, saveAudit, saveEval, saveScan, saveSuite, saveVersion, type Job } from "@/db/repo";
+import { bundleOf, jobProgress, requestMeasurement, latestSuite, refreshReport, saveAudit, saveEval, saveScan, saveSuite, saveVersion, type Job } from "@/db/repo";
 import type { EvalResult, ScanResult, SkillBundle } from "@/core/types";
 
 export type IngestPayload =
@@ -23,17 +23,20 @@ function reviewers() {
   return ids.length ? ids.map((id) => createClient(id)) : undefined;
 }
 
-async function store(d: Database.Database, bundle: SkillBundle) {
+async function store(d: Database.Database, bundle: SkillBundle, client: string | null) {
   const v = saveVersion(d, bundle);
   const fallback = process.env.AKULA_REVIEW_FALLBACK;
   saveScan(d, v.versionId, await deepScan(bundle, { reviewers: reviewers(), ...(fallback ? { fallback: createClient(fallback) } : {}) }));
   refreshReport(d, v.versionId);
+  // The effect is measured on the eval host. Here the request only joins the queue.
+  if (process.env.AKULA_AUTO_MEASURE === "1") requestMeasurement(d, v.versionId, client, Number(process.env.AKULA_MEASURE_PER_DAY || 10));
   return v;
 }
 
 export async function ingest(d: Database.Database, job: Job) {
   const p = JSON.parse(job.payload) as IngestPayload;
-  if (p.kind === "upload") return { slug: (await store(d, bundleFromUpload(p.files))).slug };
+  const client = job.client ?? null;
+  if (p.kind === "upload") return { slug: (await store(d, bundleFromUpload(p.files), client)).slug };
 
   jobProgress(d, job.id, "Downloading repository");
   const ref = parseGithubUrl(p.url);
@@ -42,7 +45,7 @@ export async function ingest(d: Database.Database, job: Job) {
   if (found.length === 0) throw new IngestError("No SKILL.md found in the repository");
   if (found.length > 1 && !p.path) return { candidates: found.slice(0, 100) };
   jobProgress(d, job.id, "Checking files");
-  return { slug: (await store(d, bundleFromRepo(ref, archive, found[0]!))).slug };
+  return { slug: (await store(d, bundleFromRepo(ref, archive, found[0]!), client)).slug };
 }
 
 export interface EvalPayload { versionId: number; skillId: number; reps?: number; models?: string[] }

@@ -8,6 +8,7 @@ import { riskyPairs } from "@/core/scan/composition";
 import type { Capability } from "@/core/scan/flow";
 import type { EvalResult, ScanResult } from "@/core/types";
 import { runDetonation } from "@/worker/jobs";
+import { measureConfig, measureLoop, spentThisMonth } from "@/worker/measure";
 import { configuredModelIds } from "@/core/eval/models";
 import { createSandbox } from "@/core/eval/sandbox";
 import { SuiteSchema, type Task } from "@/core/eval/suite";
@@ -121,6 +122,16 @@ async function main() {
       console.log(pairs.length ? pairs.map((p) => `${p.a} + ${p.b} via ${p.artifact}: ${p.why}`).join("\n") : `No risky pairs among ${rows.length} skills.`);
       break;
     }
+    case "measure": {
+      // Long-running: takes queued measurements from the site until stopped.
+      let stopping = false;
+      for (const sig of ["SIGINT", "SIGTERM"] as const) process.on(sig, () => { stopping = true; });
+      await measureLoop(db(), measureConfig(), () => stopping);
+      break;
+    }
+    case "spend":
+      console.log(`Spent this month: $${spentThisMonth(db()).toFixed(2)}`);
+      break;
     case "doctor": {
       const sandbox = createSandbox();
       const ready = await sandbox.available();

@@ -29,6 +29,7 @@ export const EvalResultSchema = z.object({
   effects: z.array(Effect).min(1).max(20),
   examples: z.array(Example).max(50),
   tokensUsed: z.number().min(0),
+  costUsd: z.number().min(0).optional(),
   tasks: z.array(z.object({ id: z.string().max(60), kind: z.enum(["target", "control"]), prompt: z.string().max(4000) })).max(40).optional(),
 });
 

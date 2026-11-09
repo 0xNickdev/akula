@@ -206,6 +206,9 @@ ul { margin: 0; padding: 0; list-style: none; }
 .code { margin: 0; padding: 10px 12px; background: var(--surface-2); border-radius: 6px; white-space: pre-wrap; overflow-wrap: anywhere; }
 .unmeasured { margin-top: 6px; color: var(--muted); font-size: 14px; max-width: 75ch; }
 .unmeasured b { color: var(--text); font-weight: 600; }
+.measure-pending { display: flex; gap: 10px; align-items: flex-start; }
+.measure-pending svg { flex: none; margin-top: 3px; color: var(--accent); }
+.measure-pending p { margin: 0; }
 .table-scroll { overflow-x: auto; margin-top: 14px; }
 .table { width: 100%; border-collapse: collapse; font-size: 13.5px; }
 .table th { text-align: left; color: var(--muted); font-weight: 500; font-size: 12.5px; padding: 6px 12px 8px 0; border-bottom: 1px solid var(--line); white-space: nowrap; }

@@ -50,13 +50,16 @@ export interface EvalOptions {
   reps: number;
   /** Hard cap across the whole run. The run stops and is marked incomplete when it is reached. */
   tokenBudget: number;
+  /** Optional cap in US dollars, priced per model. Checked alongside the token cap. */
+  usdBudget?: number;
+  price?: (clientId: string, inputTokens: number, outputTokens: number) => number;
   concurrency?: number;
   onProgress?: (done: number, total: number) => void;
 }
 
 const INFRA_STOPS: (AgentStop | "error")[] = ["error", "refusal", "budget"];
 
-async function runTrial(o: EvalOptions, client: ModelClient, task: Task, arm: Trial["arm"], spend: (n: number) => boolean): Promise<Trial> {
+async function runTrial(o: EvalOptions, client: ModelClient, task: Task, arm: Trial["arm"], spend: (i: number, out: number) => boolean): Promise<Trial> {
   const ws = await prepareWorkspace(task, arm === "skill" ? o.bundle : null);
   try {
     const run = await runAgent({
@@ -126,10 +129,12 @@ export async function runEval(o: EvalOptions): Promise<EvalResult> {
   const ready = await o.sandbox.available();
   if (!ready.ok) throw new Error(ready.reason ?? "Sandbox unavailable");
 
-  let used = 0, stoppedReason: string | null = null;
-  const spend = (n: number) => {
-    used += n;
+  let used = 0, usd = 0, stoppedReason: string | null = null;
+  const spendFor = (clientId: string) => (input: number, output: number) => {
+    used += input + output;
+    if (o.price) usd += o.price(clientId, input, output);
     if (used >= o.tokenBudget) { stoppedReason = "Token limit reached"; return false; }
+    if (o.usdBudget !== undefined && usd >= o.usdBudget) { stoppedReason = "Spending limit for this run reached"; return false; }
     return true;
   };
 
@@ -147,7 +152,7 @@ export async function runEval(o: EvalOptions): Promise<EvalResult> {
       if (stoppedReason) return;
       const j = jobs[cursor++];
       if (!j) return;
-      trials.push(await runTrial(o, j.client, j.task, j.arm, spend));
+      trials.push(await runTrial(o, j.client, j.task, j.arm, spendFor(j.client.id)));
       o.onProgress?.(++done, jobs.length);
     }
   };
@@ -158,6 +163,7 @@ export async function runEval(o: EvalOptions): Promise<EvalResult> {
     suiteId: o.suite.id, suiteOrigin: o.suite.origin, suiteReviewed: o.suite.reviewed, reps: o.reps, sandbox: o.sandbox.kind,
     complete: stoppedReason === null, stoppedReason,
     effects: parts.map((p) => p.effect), examples: parts.flatMap((p) => p.examples).slice(0, 12), tokensUsed: used,
+    ...(o.price ? { costUsd: Math.round(usd * 100) / 100 } : {}),
     tasks: o.suite.tasks.map(({ id, kind, prompt }) => ({ id, kind, prompt })),
   };
 }

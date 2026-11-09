@@ -113,6 +113,15 @@ describe("eval runner", () => {
     expect(r.effects[0]!.verdict).toBe("no_effect");
     expect(r.effects[0]!.notes.join()).toContain("cannot tell");
   });
+  it("stops at the dollar budget, priced per model, and reports the cost", async () => {
+    const r = await runEval({ bundle: bundle("b"), suite: suite(6), clients: [helpful("a")], sandbox: fakeSandbox, reps: 3, tokenBudget: 1e9, concurrency: 1,
+      usdBudget: 0.01, price: (_id, i, o) => (i * 100 + o * 500) / 1e6 });
+    expect(r.complete).toBe(false);
+    expect(r.stoppedReason).toContain("Spending limit");
+    expect(r.costUsd).toBeGreaterThanOrEqual(0.01);
+    const full = await runEval({ bundle: bundle("b"), suite: suite(2), clients: [helpful("a")], sandbox: fakeSandbox, reps: 1, tokenBudget: 1e9, usdBudget: 100, price: () => 0.001 });
+    expect(full.complete).toBe(true);
+  });
   it("stops at the token budget and marks the run incomplete", async () => {
     const r = await runEval({ bundle: bundle("b"), suite: suite(6), clients: [helpful("a")], sandbox: fakeSandbox, reps: 3, tokenBudget: 40, concurrency: 1 });
     expect(r.complete).toBe(false);

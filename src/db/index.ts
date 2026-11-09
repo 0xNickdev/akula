@@ -40,6 +40,13 @@ CREATE TABLE IF NOT EXISTS jobs (
   lease_until INTEGER, progress TEXT, result TEXT, error TEXT, client TEXT,
   created_at TEXT NOT NULL, updated_at TEXT NOT NULL
 );
+CREATE TABLE IF NOT EXISTS measurements (
+  id TEXT PRIMARY KEY, bundle_hash TEXT NOT NULL UNIQUE, version_id INTEGER NOT NULL REFERENCES versions(id) ON DELETE CASCADE,
+  client TEXT, status TEXT NOT NULL DEFAULT 'queued', progress TEXT, error TEXT,
+  attempts INTEGER NOT NULL DEFAULT 0, lease_until INTEGER, created_at TEXT NOT NULL, updated_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS measurements_queue ON measurements (status, created_at);
+CREATE INDEX IF NOT EXISTS measurements_client ON measurements (client, created_at);
 CREATE INDEX IF NOT EXISTS jobs_queue ON jobs (status, created_at);
 CREATE INDEX IF NOT EXISTS jobs_client ON jobs (client, created_at);
 CREATE INDEX IF NOT EXISTS skills_catalog ON skills (published, updated_at);

@@ -145,7 +145,74 @@ export function setPublished(d: Database.Database, slug: string, on: boolean): b
 }
 
 // Job queue. A lease lets another worker pick the job up if this one dies.
-export interface Job { id: string; type: string; payload: string; status: string; attempts: number; progress: string | null; result: string | null; error: string | null }
+/* ---------- Effect measurements ----------
+ * The site queues them; the eval host, which has the sandbox, claims one at a time over the admin API.
+ * One measurement per bundle hash: the same content is never paid for twice. */
+export interface Measurement { id: string; bundle_hash: string; version_id: number; client: string | null; status: "queued" | "running" | "done" | "failed"; progress: string | null; error: string | null; attempts: number; created_at: string; updated_at: string }
+export type MeasureRequest = "queued" | "already" | "copied" | "limit" | "skipped_unsafe" | "off";
+const MEASURE_LEASE_MS = 3 * 3600_000;
+const MEASURE_ATTEMPTS = 2;
+
+/** Copies a finished measurement of identical content to this version, if one exists anywhere. */
+function copyKnownEval(d: Database.Database, versionId: number, bundleHash: string): boolean {
+  const rows = d.prepare(`SELECT e.result FROM eval_runs e JOIN versions v ON v.id = e.version_id WHERE v.bundle_hash = ? ORDER BY e.id DESC`).all(bundleHash) as { result: string }[];
+  const done = rows.map((r) => JSON.parse(r.result) as EvalResult).find((r) => r.complete);
+  if (!done) return false;
+  const mine = d.prepare("SELECT COUNT(*) n FROM eval_runs WHERE version_id = ?").get(versionId) as { n: number };
+  if (mine.n === 0) { saveEval(d, versionId, done); refreshReport(d, versionId); }
+  return true;
+}
+
+export function requestMeasurement(d: Database.Database, versionId: number, client: string | null, perDay: number): MeasureRequest {
+  return d.transaction((): MeasureRequest => {
+    const v = d.prepare("SELECT bundle_hash FROM versions WHERE id = ?").get(versionId) as { bundle_hash: string };
+    if (copyKnownEval(d, versionId, v.bundle_hash)) return "copied";
+    const existing = d.prepare("SELECT status FROM measurements WHERE bundle_hash = ?").get(v.bundle_hash) as { status: string } | undefined;
+    if (existing) return "already";
+    // A skill that failed the security check is never run: it would execute an attack, and the verdict is already Do not use.
+    const scan = d.prepare("SELECT status FROM scans WHERE version_id = ?").get(versionId) as { status: string } | undefined;
+    if (scan?.status === "fail") return "skipped_unsafe";
+    if (client) {
+      const since = new Date(Date.now() - 86_400_000).toISOString();
+      const n = (d.prepare("SELECT COUNT(*) n FROM measurements WHERE client = ? AND created_at > ?").get(client, since) as { n: number }).n;
+      if (n >= perDay) return "limit";
+    }
+    d.prepare("INSERT INTO measurements (id, bundle_hash, version_id, client, created_at, updated_at) VALUES (?,?,?,?,?,?)").run(randomUUID(), v.bundle_hash, versionId, client, now(), now());
+    return "queued";
+  })();
+}
+
+export function claimMeasurement(d: Database.Database): (Measurement & { bundle: SkillBundle; name: string }) | null {
+  return d.transaction(() => {
+    const t = Date.now();
+    d.prepare(`UPDATE measurements SET status='failed', error='The measurement stopped responding', lease_until=NULL, updated_at=? WHERE status='running' AND lease_until < ? AND attempts >= ?`).run(now(), t, MEASURE_ATTEMPTS);
+    const m = d.prepare(`SELECT * FROM measurements WHERE status='queued' OR (status='running' AND lease_until < ?) ORDER BY created_at LIMIT 1`).get(t) as Measurement | undefined;
+    if (!m) return null;
+    d.prepare("UPDATE measurements SET status='running', attempts=attempts+1, lease_until=?, progress='Starting', updated_at=? WHERE id=?").run(t + MEASURE_LEASE_MS, now(), m.id);
+    const row = d.prepare("SELECT v.bundle, s.name FROM versions v JOIN skills s ON s.id = v.skill_id WHERE v.id = ?").get(m.version_id) as { bundle: string; name: string };
+    return { ...m, status: "running" as const, attempts: m.attempts + 1, bundle: JSON.parse(row.bundle) as SkillBundle, name: row.name };
+  })();
+}
+
+export function updateMeasurement(d: Database.Database, id: string, u: { progress?: string; error?: string }): boolean {
+  const r = u.error !== undefined
+    ? d.prepare("UPDATE measurements SET status='failed', error=?, lease_until=NULL, updated_at=? WHERE id=? AND status='running'").run(u.error.slice(0, 300), now(), id)
+    : d.prepare("UPDATE measurements SET progress=?, lease_until=?, updated_at=? WHERE id=? AND status='running'").run((u.progress ?? "").slice(0, 120), Date.now() + MEASURE_LEASE_MS, now(), id);
+  return r.changes > 0;
+}
+
+export function finishMeasurement(d: Database.Database, bundleHash: string) {
+  d.prepare("UPDATE measurements SET status='done', progress=NULL, lease_until=NULL, updated_at=? WHERE bundle_hash=?").run(now(), bundleHash);
+}
+
+export function measurementOf(d: Database.Database, bundleHash: string): (Measurement & { ahead: number }) | null {
+  const m = d.prepare("SELECT * FROM measurements WHERE bundle_hash = ?").get(bundleHash) as Measurement | undefined;
+  if (!m) return null;
+  const ahead = m.status === "queued" ? (d.prepare("SELECT COUNT(*) n FROM measurements WHERE status IN ('queued','running') AND created_at < ?").get(m.created_at) as { n: number }).n : 0;
+  return { ...m, ahead };
+}
+
+export interface Job { id: string; type: string; payload: string; status: string; attempts: number; client?: string | null; progress: string | null; result: string | null; error: string | null }
 
 const LEASE_MS: Record<string, number> = { ingest: 5 * 60_000, eval: 6 * 3600_000, audit: 10 * 60_000 };
 const MAX_ATTEMPTS = 3;
