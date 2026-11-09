@@ -38,7 +38,8 @@ class ChatSession implements ModelSession {
 
 /** OpenAI and every OpenAI-compatible endpoint, such as OpenRouter. */
 export function chatClient(id: string, model: string, apiKey: string, baseURL?: string): ModelClient {
-  const client = new OpenAI({ apiKey, ...(baseURL ? { baseURL } : {}) });
+  // Gateways rate-limit bursts; the SDK waits and retries 429s, honouring retry-after.
+  const client = new OpenAI({ apiKey, maxRetries: 8, ...(baseURL ? { baseURL } : {}) });
   return {
     id,
     session(system: string, tools: ToolDef[]) {
