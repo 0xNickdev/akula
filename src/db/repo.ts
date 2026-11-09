@@ -201,6 +201,11 @@ export function queueUnmeasured(d: Database.Database): number {
   return rows.filter(({ v }) => requestMeasurement(d, v, null, Infinity) === "queued").length;
 }
 
+/** Drops every waiting or running measurement. Finished ones stay, so cached results keep working. */
+export function clearMeasurementQueue(d: Database.Database): number {
+  return d.prepare("DELETE FROM measurements WHERE status IN ('queued', 'running')").run().changes;
+}
+
 export function claimMeasurement(d: Database.Database): (Measurement & { bundle: SkillBundle; name: string }) | null {
   return d.transaction(() => {
     const t = Date.now();
