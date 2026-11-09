@@ -29,7 +29,8 @@ async function store(d: Database.Database, bundle: SkillBundle, client: string |
   saveScan(d, v.versionId, await deepScan(bundle, { reviewers: reviewers(), ...(fallback ? { fallback: createClient(fallback) } : {}) }));
   refreshReport(d, v.versionId);
   // The effect is measured on the eval host. Here the request only joins the queue.
-  if (process.env.AKULA_AUTO_MEASURE === "1") requestMeasurement(d, v.versionId, client, Number(process.env.AKULA_MEASURE_PER_DAY || 10));
+  // "paused" records the request without anything running it, so no checked skill is lost.
+  if (process.env.AKULA_AUTO_MEASURE === "1" || process.env.AKULA_AUTO_MEASURE === "paused") requestMeasurement(d, v.versionId, client, Number(process.env.AKULA_MEASURE_PER_DAY || 10));
   return v;
 }
 

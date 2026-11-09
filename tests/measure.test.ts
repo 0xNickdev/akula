@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { openDb } from "@/db";
-import { claimMeasurement, finishMeasurement, measurementOf, publishMeasured, refreshReport, requestMeasurement, saveEval, saveScan, saveVersion, updateMeasurement } from "@/db/repo";
+import { claimMeasurement, finishMeasurement, measurementOf, publishMeasured, queueUnmeasured, refreshReport, requestMeasurement, saveEval, saveScan, saveVersion, updateMeasurement } from "@/db/repo";
 import { scanBundle } from "@/core/scan/scan";
 import { deepScan } from "@/core/scan/deep";
 import { costUsd } from "@/core/eval/models";
@@ -139,5 +139,15 @@ describe("reports", () => {
     expect(refreshReport(d, v.versionId).effect).toBeNull();
     saveEval(d, v.versionId, result());
     expect(refreshReport(d, v.versionId).effect).not.toBeNull();
+  });
+});
+
+describe("backfill", () => {
+  it("records every unmeasured skill once, skipping unsafe and measured ones", () => {
+    const d = openDb(":memory:");
+    add(d, "one"); add(d, "two");
+    const m = add(d, "three"); saveEval(d, m.versionId, result());
+    expect(queueUnmeasured(d)).toBe(2);
+    expect(queueUnmeasured(d)).toBe(0);
   });
 });

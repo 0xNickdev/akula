@@ -192,6 +192,15 @@ export function requestMeasurement(d: Database.Database, versionId: number, clie
   })();
 }
 
+/**
+ * Queues every skill visitors submitted that has no usable measurement yet. Visitor limits do not apply.
+ * Catalog skills are left out: they would spend the monthly budget ahead of visitors.
+ */
+export function queueUnmeasured(d: Database.Database): number {
+  const rows = d.prepare("SELECT s.latest_version_id v FROM skills s WHERE s.latest_version_id IS NOT NULL AND s.published = 0").all() as { v: number }[];
+  return rows.filter(({ v }) => requestMeasurement(d, v, null, Infinity) === "queued").length;
+}
+
 export function claimMeasurement(d: Database.Database): (Measurement & { bundle: SkillBundle; name: string }) | null {
   return d.transaction(() => {
     const t = Date.now();

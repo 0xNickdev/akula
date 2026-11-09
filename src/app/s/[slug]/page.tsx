@@ -71,7 +71,7 @@ export default async function ReportPage({ params }: Params) {
   const r = JSON.parse(s.report) as Report;
   const mrow = s.bundle_hash ? measurementOf(db(), s.bundle_hash) : null;
   const measure: MeasureView = mrow && mrow.status !== "done"
-    ? { status: mrow.status, ahead: mrow.ahead, progress: mrow.progress, error: mrow.error }
+    ? { status: mrow.status === "queued" && process.env.AKULA_AUTO_MEASURE === "paused" ? "paused" : mrow.status, ahead: mrow.ahead, progress: mrow.progress, error: mrow.error }
     : { status: r.security.status === "fail" ? "unsafe" : "none" };
   const rec = REC[r.recommendation];
   const summary = scanSummary(r.security);
