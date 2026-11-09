@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { openDb } from "@/db";
-import { claimMeasurement, finishMeasurement, measurementOf, publishMeasured, requestMeasurement, saveEval, saveScan, saveVersion, updateMeasurement } from "@/db/repo";
+import { claimMeasurement, finishMeasurement, measurementOf, publishMeasured, refreshReport, requestMeasurement, saveEval, saveScan, saveVersion, updateMeasurement } from "@/db/repo";
 import { scanBundle } from "@/core/scan/scan";
 import { deepScan } from "@/core/scan/deep";
 import { costUsd } from "@/core/eval/models";
@@ -128,5 +128,16 @@ describe("broken runs", () => {
     saveEval(d, v.versionId, broken());
     finishMeasurement(d, m.bundle_hash);
     expect(requestMeasurement(d, v.versionId, "c1", 10)).toBe("queued");
+  });
+});
+
+describe("reports", () => {
+  it("does not show a run broken by provider failures", () => {
+    const d = openDb(":memory:");
+    const v = add(d, "one");
+    saveEval(d, v.versionId, { ...result(), effects: [effect(9)] });
+    expect(refreshReport(d, v.versionId).effect).toBeNull();
+    saveEval(d, v.versionId, result());
+    expect(refreshReport(d, v.versionId).effect).not.toBeNull();
   });
 });

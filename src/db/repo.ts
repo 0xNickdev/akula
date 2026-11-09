@@ -97,7 +97,9 @@ export function refreshReport(d: Database.Database, versionId: number): Report {
   const v = d.prepare("SELECT bundle_hash FROM versions WHERE id = ?").get(versionId) as { bundle_hash: string };
   const scan = d.prepare("SELECT result FROM scans WHERE version_id = ?").get(versionId) as { result: string } | undefined;
   if (!scan) throw new Error("No scan result");
-  const ev = d.prepare("SELECT result FROM eval_runs WHERE version_id = ? ORDER BY id DESC LIMIT 1").get(versionId) as { result: string } | undefined;
+  // A run broken by provider failures measured nothing, so the report shows the newest usable one or none.
+  const runs = d.prepare("SELECT result FROM eval_runs WHERE version_id = ? ORDER BY id DESC").all(versionId) as { result: string }[];
+  const ev = runs.find((r) => usableEval(JSON.parse(r.result) as EvalResult));
   const notes = (d.prepare("SELECT note FROM audits WHERE version_id = ?").all(versionId) as { note: string }[]).map((r) => JSON.parse(r.note) as AuditNote);
   const report = buildReport(v.bundle_hash, JSON.parse(scan.result) as ScanResult, ev ? (JSON.parse(ev.result) as EvalResult) : null, notes);
   d.prepare("INSERT OR REPLACE INTO reports (version_id, recommendation, report, updated_at) VALUES (?,?,?,?)").run(versionId, report.recommendation, JSON.stringify(report), now());
