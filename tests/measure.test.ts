@@ -5,6 +5,7 @@ import { scanBundle } from "@/core/scan/scan";
 import { deepScan } from "@/core/scan/deep";
 import { costUsd } from "@/core/eval/models";
 import { addSpend, allowance, spentThisMonth, type MeasureConfig } from "@/worker/measure";
+import { parseSuiteJson } from "@/core/eval/generate";
 import { bundle } from "./helpers";
 import type { EvalResult } from "@/core/types";
 
@@ -94,5 +95,24 @@ describe("catalog after measurement", () => {
     const hashOf = (id: number) => (d.prepare("SELECT bundle_hash h FROM versions WHERE id = ?").get(id) as { h: string }).h;
     expect(publishMeasured(d, hashOf(g.versionId))).toBe(1);
     expect(publishMeasured(d, hashOf(p.versionId))).toBe(0);
+  });
+});
+
+describe("retries and generated tasks", () => {
+  it("lets a failed measurement be asked for again after an hour", () => {
+    const d = openDb(":memory:");
+    const v = add(d, "one");
+    requestMeasurement(d, v.versionId, "c1", 10);
+    const m = claimMeasurement(d)!;
+    updateMeasurement(d, m.id, { error: "boom" });
+    expect(requestMeasurement(d, v.versionId, "c1", 10)).toBe("already");
+    d.prepare("UPDATE measurements SET updated_at = ?").run(new Date(Date.now() - 2 * 3600_000).toISOString());
+    expect(requestMeasurement(d, v.versionId, "c1", 10)).toBe("queued");
+    expect(claimMeasurement(d)?.id).toBe(m.id);
+  });
+  it("keeps the valid generated tasks when one is malformed", () => {
+    const good = { id: "a-task", kind: "target", prompt: "Do the thing well.", fixtures: {}, checks: [{ type: "file_exists", path: "x" }] };
+    const bad = { ...good, id: "b-task", checks: Array.from({ length: 20 }, () => ({ type: "file_exists", path: "x" })) };
+    expect(parseSuiteJson(JSON.stringify({ tasks: [good, bad] })).tasks.map((t) => t.id)).toEqual(["a-task"]);
   });
 });

@@ -167,8 +167,10 @@ export function requestMeasurement(d: Database.Database, versionId: number, clie
   return d.transaction((): MeasureRequest => {
     const v = d.prepare("SELECT bundle_hash FROM versions WHERE id = ?").get(versionId) as { bundle_hash: string };
     if (copyKnownEval(d, versionId, v.bundle_hash)) return "copied";
-    const existing = d.prepare("SELECT status FROM measurements WHERE bundle_hash = ?").get(v.bundle_hash) as { status: string } | undefined;
-    if (existing) return "already";
+    const existing = d.prepare("SELECT id, status, updated_at FROM measurements WHERE bundle_hash = ?").get(v.bundle_hash) as { id: string; status: string; updated_at: string } | undefined;
+    // A failed measurement may be asked for again after an hour; it counts against the visitor's daily limit.
+    const retry = existing?.status === "failed" && Date.parse(existing.updated_at) < Date.now() - 3600_000;
+    if (existing && !retry) return "already";
     // A skill that failed the security check is never run: it would execute an attack, and the verdict is already Do not use.
     const scan = d.prepare("SELECT status FROM scans WHERE version_id = ?").get(versionId) as { status: string } | undefined;
     if (scan?.status === "fail") return "skipped_unsafe";
@@ -177,7 +179,8 @@ export function requestMeasurement(d: Database.Database, versionId: number, clie
       const n = (d.prepare("SELECT COUNT(*) n FROM measurements WHERE client = ? AND created_at > ?").get(client, since) as { n: number }).n;
       if (n >= perDay) return "limit";
     }
-    d.prepare("INSERT INTO measurements (id, bundle_hash, version_id, client, created_at, updated_at) VALUES (?,?,?,?,?,?)").run(randomUUID(), v.bundle_hash, versionId, client, now(), now());
+    if (existing) d.prepare("UPDATE measurements SET status='queued', client=?, attempts=0, progress=NULL, error=NULL, lease_until=NULL, created_at=?, updated_at=? WHERE id=?").run(client, now(), now(), existing.id);
+    else d.prepare("INSERT INTO measurements (id, bundle_hash, version_id, client, created_at, updated_at) VALUES (?,?,?,?,?,?)").run(randomUUID(), v.bundle_hash, versionId, client, now(), now());
     return "queued";
   })();
 }

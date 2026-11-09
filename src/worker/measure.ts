@@ -72,10 +72,14 @@ export async function liveModels(models: string[], log = console.log): Promise<s
   return ok;
 }
 
+let live: { at: number; models: string[] } | null = null;
+
 export async function measureOnce(d: Database.Database, c: MeasureConfig, log = console.log): Promise<"empty" | "budget" | "done" | "failed"> {
   const budget = allowance(c, spentThisMonth(d));
   if (budget <= 0) return "budget";
-  const models = await liveModels(c.models, log);
+  // Checked at most every ten minutes, so an idle queue does not keep calling the providers.
+  if (!live || Date.now() - live.at > 10 * 60_000) live = { at: Date.now(), models: await liveModels(c.models, log) };
+  const models = live.models;
   if (models.length === 0) return "budget";
   const res = await api(c, "/api/measure/claim");
   if (res.status === 204) return "empty";
@@ -128,6 +132,7 @@ export async function measureOnce(d: Database.Database, c: MeasureConfig, log = 
     log(`[measure] ${job.bundleHash.slice(0, 12)} done, $${spent.toFixed(2)}`);
     return "done";
   } catch (e) {
+    live = null; // a provider may have gone down mid-run: check again before the next one
     await report({ error: (e as Error).message.slice(0, 280) });
     log(`[measure] ${job.bundleHash.slice(0, 12)} failed: ${(e as Error).message}`);
     return "failed";
