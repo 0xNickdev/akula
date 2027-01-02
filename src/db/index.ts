@@ -26,6 +26,12 @@ CREATE TABLE IF NOT EXISTS eval_runs (
   id INTEGER PRIMARY KEY, version_id INTEGER NOT NULL REFERENCES versions(id) ON DELETE CASCADE,
   suite_id TEXT NOT NULL, result TEXT NOT NULL, created_at TEXT NOT NULL
 );
+CREATE TABLE IF NOT EXISTS eval_trials (
+  id INTEGER PRIMARY KEY, run_id INTEGER NOT NULL REFERENCES eval_runs(id) ON DELETE CASCADE,
+  model TEXT NOT NULL, task_id TEXT NOT NULL, arm TEXT NOT NULL, rep INTEGER NOT NULL,
+  passed INTEGER NOT NULL, errored INTEGER NOT NULL, process INTEGER, trial TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS eval_trials_run ON eval_trials (run_id, task_id);
 CREATE TABLE IF NOT EXISTS audits (
   version_id INTEGER NOT NULL REFERENCES versions(id) ON DELETE CASCADE,
   model TEXT NOT NULL, note TEXT NOT NULL, created_at TEXT NOT NULL, PRIMARY KEY (version_id, model)

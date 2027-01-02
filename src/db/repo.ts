@@ -1,6 +1,6 @@
 import { randomBytes, randomUUID } from "node:crypto";
 import type Database from "better-sqlite3";
-import type { AuditNote, EvalResult, Recommendation, Report, ScanResult, SkillBundle } from "@/core/types";
+import type { AuditNote, EvalResult, Recommendation, Report, ScanResult, SkillBundle, TrialRecord } from "@/core/types";
 import { buildReport } from "@/core/report";
 import type { Suite, Task } from "@/core/eval/suite";
 
@@ -45,8 +45,27 @@ export function saveScan(d: Database.Database, versionId: number, r: ScanResult)
   d.prepare("INSERT OR REPLACE INTO scans (version_id, engine, status, result, created_at) VALUES (?,?,?,?,?)").run(versionId, r.engine, r.status, JSON.stringify(r), now());
 }
 
-export function saveEval(d: Database.Database, versionId: number, r: EvalResult) {
-  d.prepare("INSERT INTO eval_runs (version_id, suite_id, result, created_at) VALUES (?,?,?,?)").run(versionId, r.suiteId, JSON.stringify(r), now());
+/** Stores a run. Its trials, with their action logs, go to eval_trials: the result and the report stay small. */
+export function saveEval(d: Database.Database, versionId: number, r: EvalResult): number {
+  const { trials, ...result } = r;
+  return d.transaction(() => {
+    const runId = Number(d.prepare("INSERT INTO eval_runs (version_id, suite_id, result, created_at) VALUES (?,?,?,?)").run(versionId, r.suiteId, JSON.stringify(result), now()).lastInsertRowid);
+    const add = d.prepare("INSERT INTO eval_trials (run_id, model, task_id, arm, rep, passed, errored, process, trial) VALUES (?,?,?,?,?,?,?,?,?)");
+    for (const t of trials ?? []) add.run(runId, t.model, t.taskId, t.arm, t.rep, t.passed ? 1 : 0, t.errored ? 1 : 0, t.process === undefined ? null : t.process ? 1 : 0, JSON.stringify(t));
+    return runId;
+  })();
+}
+
+/** The trials of a version's newest run (or of one run), optionally for one task, in the order they were stored. */
+export function trialsOf(d: Database.Database, versionId: number, o: { runId?: number; taskId?: string } = {}): { runId: number; trials: TrialRecord[] } | null {
+  const run = (o.runId
+    ? d.prepare("SELECT id FROM eval_runs WHERE id = ? AND version_id = ?").get(o.runId, versionId)
+    : d.prepare("SELECT id FROM eval_runs WHERE version_id = ? ORDER BY id DESC LIMIT 1").get(versionId)) as { id: number } | undefined;
+  if (!run) return null;
+  const rows = (o.taskId
+    ? d.prepare("SELECT trial FROM eval_trials WHERE run_id = ? AND task_id = ? ORDER BY id").all(run.id, o.taskId)
+    : d.prepare("SELECT trial FROM eval_trials WHERE run_id = ? ORDER BY id").all(run.id)) as { trial: string }[];
+  return { runId: run.id, trials: rows.map((r) => JSON.parse(r.trial) as TrialRecord) };
 }
 
 /** Stores a result measured elsewhere on every version with the same content. Returns how many were updated. */

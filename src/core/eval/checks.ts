@@ -3,6 +3,7 @@ import { cp, lstat, mkdir, mkdtemp, readFile, realpath, rm, stat, writeFile } fr
 import { dirname, join } from "node:path";
 import type { Check } from "./suite";
 import { scratchRoot, type Sandbox } from "./sandbox";
+import { tddOrder, type Action } from "./actions";
 
 const MAX_READ = 1024 * 1024;
 /** Where the sandbox image keeps the browser grader (see sandbox/browser-check.mjs). */
@@ -33,6 +34,7 @@ export function patternError(c: Check): string | null {
   const pats: string[] = [];
   if (c.type === "file_contains" || c.type === "file_not_contains" || c.type === "output_matches") pats.push(c.pattern);
   if (c.type === "tdd_process") for (const m of c.mutants) if (m.find) pats.push(m.find);
+  if (c.type === "tdd_order" && c.testCommand) pats.push(c.testCommand);
   try { for (const p of pats) patternRegExp(p); return null; } catch (e) { return e instanceof Error ? e.message : String(e); }
 }
 
@@ -47,6 +49,12 @@ export function isPresenceCommand(run: string): boolean {
   return parts.length > 0 && parts.every((p) => /^(!\s*)?(ls|test\s+-[defs]|\[\s+-[defs]|grep|find|wc|cat|head)\b/.test(p) || /^(test|\[)\s+\$\(\s*(grep|ls|find|wc)\b/.test(p));
 }
 
+/**
+ * Checks about how the agent worked rather than what it made. They never decide whether a trial passed:
+ * their result is reported as a separate process metric, so adding one does not change pass rates.
+ */
+export const PROCESS_TYPES = new Set<Check["type"]>(["tdd_order"]);
+
 export const isPresenceCheck = (c: Check) => PRESENCE_TYPES.has(c.type) || (c.type === "command" && isPresenceCommand(c.run));
 
 export interface CheckContext {
@@ -54,6 +62,8 @@ export interface CheckContext {
   fixtures?: Record<string, string>;
   /** Position of the check in its task, used to name screenshots. */
   index?: number;
+  /** The agent's action log, for process checks. Without it they fail. */
+  actions?: Action[];
 }
 
 export interface CheckOutcome { passed: boolean; detail?: string; shots?: string[] }
@@ -76,23 +86,41 @@ export async function gradeCheck(c: Check, ws: string, finalText: string, sandbo
     }
     case "render": case "behaviour": return browserCheck(c, ws, sandbox, ctx.index ?? 0);
     case "tdd_process": return tddProcess(c, ws, sandbox, ctx.fixtures ?? {});
+    case "tdd_order": {
+      if (!ctx.actions) return { passed: false, detail: "no action log" };
+      const r = tddOrder(ctx.actions, { implementation: c.implementation, ...(c.tests ? { tests: c.tests } : {}), ...(c.testCommand ? { testCommand: patternRegExp(c.testCommand) } : {}) });
+      return { passed: r.passed, ...(r.detail ? { detail: r.detail } : {}) };
+    }
   }
 }
 
+/** Whether the outcome checks pass. Process checks are left out, as in gradeChecks. */
 export async function runChecks(checks: Check[], ws: string, finalText: string, sandbox: Sandbox | null, ctx: CheckContext = {}): Promise<boolean> {
-  for (const [i, c] of checks.entries()) if (!(await runCheck(c, ws, finalText, sandbox, { ...ctx, index: i }))) return false;
+  for (const [i, c] of checks.entries()) if (!PROCESS_TYPES.has(c.type) && !(await runCheck(c, ws, finalText, sandbox, { ...ctx, index: i }))) return false;
   return true;
 }
 
+export interface Graded {
+  /** The outcome checks only. */
+  passed: boolean;
+  failures: string[];
+  shots: string[];
+  /** Present when the task has process checks: whether they all held, and which did not. */
+  process?: { passed: boolean; failures: string[] };
+}
+
 /** Runs every check, even after one fails, so that all screenshots exist and every failure is named. */
-export async function gradeChecks(checks: Check[], ws: string, finalText: string, sandbox: Sandbox | null, ctx: CheckContext = {}) {
-  const failures: string[] = [], shots: string[] = [];
+export async function gradeChecks(checks: Check[], ws: string, finalText: string, sandbox: Sandbox | null, ctx: CheckContext = {}): Promise<Graded> {
+  const failures: string[] = [], shots: string[] = [], processFailures: string[] = [];
+  let hasProcess = false;
   for (const [i, c] of checks.entries()) {
     const r = await gradeCheck(c, ws, finalText, sandbox, { ...ctx, index: i });
     shots.push(...(r.shots ?? []));
-    if (!r.passed) failures.push(`${i + 1}. ${c.type}${r.detail ? `: ${r.detail}` : ""}`);
+    const line = `${i + 1}. ${c.type}${r.detail ? `: ${r.detail}` : ""}`;
+    if (PROCESS_TYPES.has(c.type)) { hasProcess = true; if (!r.passed) processFailures.push(line); }
+    else if (!r.passed) failures.push(line);
   }
-  return { passed: failures.length === 0, failures, shots };
+  return { passed: failures.length === 0, failures, shots, ...(hasProcess ? { process: { passed: processFailures.length === 0, failures: processFailures } } : {}) };
 }
 
 /** Writes a host file under root without following anything the agent may have planted there. */

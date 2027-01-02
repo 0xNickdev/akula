@@ -110,6 +110,29 @@ export interface ModelEffect {
   tokensBaseline: number;
   tokensSkill: number;
   notes: string[];
+  /**
+   * Share of target runs whose process checks held (tdd_order: tests written first, seen failing, then
+   * passing), on the tasks that have them. Reported beside pass rates, never part of them or the verdict.
+   */
+  process?: { tasks: number; baselineRate: number; skillRate: number };
+}
+
+/** One trial as it ran, for reading a run afterwards. Stored apart from the report, never published. */
+export interface TrialRecord {
+  model: string;
+  taskId: string;
+  arm: "baseline" | "skill";
+  rep: number;
+  passed: boolean;
+  errored: boolean;
+  stop: string;
+  tokens: number;
+  error?: string;
+  failures?: string[];
+  /** Whether the process checks held; absent when the task has none. */
+  process?: boolean;
+  processFailures?: string[];
+  actions?: import("./eval/actions").Action[];
 }
 
 export interface TrialExample {
@@ -138,6 +161,8 @@ export interface EvalResult {
   tasks?: { id: string; kind: "target" | "control"; prompt: string }[];
   /** Optional model judgement of screenshots, only when the operator turned it on. Never part of the verdict. */
   visual?: { judge: string; note: string; trials: number; tokens: number; byModel: { model: string; baseline: Record<string, number>; skill: Record<string, number> }[] };
+  /** Every trial with its action log. Only on a fresh result: saveEval moves them to their own table. */
+  trials?: TrialRecord[];
 }
 
 export interface AuditNote {

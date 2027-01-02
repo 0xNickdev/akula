@@ -11,6 +11,7 @@ const Effect = z.object({
   discriminativeTasks: z.number().int().min(0),
   tokensBaseline: z.number().min(0), tokensSkill: z.number().min(0),
   notes: z.array(z.string().max(500)).max(20),
+  process: z.object({ tasks: z.number().int().min(0), baselineRate: z.number().min(0).max(1), skillRate: z.number().min(0).max(1) }).optional(),
 });
 
 const Example = z.object({

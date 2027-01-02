@@ -133,7 +133,9 @@ export async function measureOnce(d: Database.Database, c: MeasureConfig, log = 
       log(`[measure] ${job.bundleHash.slice(0, 12)} incomplete, $${spent.toFixed(2)}`);
       return "failed";
     }
-    const push = await api(c, "/api/evals", { bundleHash: job.bundleHash, result });
+    // Trials and their action logs stay on this host, for debugging; the site gets the summary only.
+    const { trials: _trials, ...published } = result;
+    const push = await api(c, "/api/evals", { bundleHash: job.bundleHash, result: published });
     if (!push.ok) throw new Error(`Publishing failed: ${push.status} ${(await push.text()).slice(0, 200)}`);
     log(`[measure] ${job.bundleHash.slice(0, 12)} done, $${spent.toFixed(2)}`);
     return "done";

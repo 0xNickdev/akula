@@ -1,6 +1,7 @@
 import { cp, mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
-import type { EvalResult, ModelEffect, SkillBundle, TrialExample } from "../types";
+import type { EvalResult, ModelEffect, SkillBundle, TrialExample, TrialRecord } from "../types";
+import type { Action } from "./actions";
 import { safeRelative } from "../ingest/bundle";
 import { runAgent, type AgentStop } from "./agent";
 import { gradeChecks } from "./checks";
@@ -42,9 +43,14 @@ async function prepareWorkspace(task: Task, bundle: SkillBundle | null): Promise
 }
 
 interface Trial {
-  model: string; task: Task; arm: "baseline" | "skill"; passed: boolean; errored: boolean; tokens: number; activated: boolean; stop: AgentStop | "error"; error?: string;
+  model: string; task: Task; arm: "baseline" | "skill"; rep?: number; passed: boolean; errored: boolean; tokens: number; activated: boolean; stop: AgentStop | "error"; error?: string;
   /** Which checks failed, for reading a run afterwards. */
   failures?: string[];
+  /** Whether the process checks held, when the task has any. Never used for passed. */
+  process?: boolean;
+  processFailures?: string[];
+  /** What the agent did, in order: paths, commands, exit codes. */
+  actions?: Action[];
   /** The optional visual judge's scores. Never used for passed. */
   visual?: Record<string, number>;
 }
@@ -73,7 +79,7 @@ export interface EvalOptions {
 
 const INFRA_STOPS: (AgentStop | "error")[] = ["error", "refusal", "budget"];
 
-async function runTrial(o: EvalOptions, client: ModelClient, task: Task, arm: Trial["arm"], spend: (i: number, out: number) => boolean, spendJudge: (i: number, out: number) => void): Promise<Trial> {
+async function runTrial(o: EvalOptions, client: ModelClient, task: Task, arm: Trial["arm"], rep: number, spend: (i: number, out: number) => boolean, spendJudge: (i: number, out: number) => void): Promise<Trial> {
   const ws = await prepareWorkspace(task, arm === "skill" ? o.bundle : null);
   try {
     const run = await runAgent({
@@ -82,9 +88,10 @@ async function runTrial(o: EvalOptions, client: ModelClient, task: Task, arm: Tr
       ...(arm === "skill" ? { skillFile: `.skills/${skillSlug(o.bundle)}/${o.bundle.skillPath}` } : {}),
     });
     const errored = INFRA_STOPS.includes(run.stop);
-    if (errored) return { model: client.id, task, arm, passed: false, errored, tokens: run.tokens, activated: run.activated, stop: run.stop };
-    const graded = await gradeChecks(task.checks, ws, run.finalText, o.sandbox, { fixtures: task.fixtures });
-    const trial: Trial = { model: client.id, task, arm, passed: graded.passed, errored, tokens: run.tokens, activated: run.activated, stop: run.stop, failures: graded.failures };
+    if (errored) return { model: client.id, task, arm, rep, passed: false, errored, tokens: run.tokens, activated: run.activated, stop: run.stop, actions: run.actions };
+    const graded = await gradeChecks(task.checks, ws, run.finalText, o.sandbox, { fixtures: task.fixtures, actions: run.actions });
+    const trial: Trial = { model: client.id, task, arm, rep, passed: graded.passed, errored, tokens: run.tokens, activated: run.activated, stop: run.stop, failures: graded.failures, actions: run.actions,
+      ...(graded.process ? { process: graded.process.passed, processFailures: graded.process.failures } : {}) };
     if (graded.shots.length && o.keepShotsDir) {
       const dest = join(o.keepShotsDir, client.id.replace(/[^\w.-]+/g, "_"), task.id, `${arm}-${Date.now().toString(36)}`);
       for (const s of graded.shots) await cp(join(ws, s), join(dest, s.split("/").pop()!)).catch(() => {});
@@ -100,7 +107,7 @@ async function runTrial(o: EvalOptions, client: ModelClient, task: Task, arm: Tr
   } catch (e) {
     // Keys and tokens never appear in provider errors, but long bodies do: keep the first line only.
     const error = String((e as Error)?.message ?? e).split("\n")[0]!.replace(/"request_id":"[^"]*"/g, "").slice(0, 160);
-    return { model: client.id, task, arm, passed: false, errored: true, tokens: 0, activated: false, stop: "error", error };
+    return { model: client.id, task, arm, rep, passed: false, errored: true, tokens: 0, activated: false, stop: "error", error };
   } finally {
     await rm(ws, { recursive: true, force: true });
   }
@@ -143,6 +150,15 @@ export function summarize(model: string, trials: Trial[], reps: number): { effec
   // A stopped run has fewer repetitions than requested. The verdict must rest on what actually ran.
   const ranReps = target.length ? Math.min(reps, ...target.flatMap((p) => [p.base.length, p.skill.length])) : 0;
   if (target.length > 0 && ranReps < reps) notes.push(`Only ${ranReps} of ${reps} repetitions finished on every task.`);
+  // Process checks (tdd_order) are reported beside the pass rates and never enter them or the verdict.
+  const proc = new Map<string, { base: boolean[]; skill: boolean[] }>();
+  for (const t of valid) {
+    if (t.process === undefined || t.task.kind !== "target") continue;
+    const e = proc.get(t.task.id) ?? { base: [], skill: [] };
+    (t.arm === "skill" ? e.skill : e.base).push(t.process);
+    proc.set(t.task.id, e);
+  }
+  const procPaired = [...proc.values()].filter((e) => e.base.length > 0 && e.skill.length > 0);
   const effect: ModelEffect = {
     model, verdict: verdictOf(ci.low, ci.high, target.length, ranReps, errorShare),
     deltaPp: ci.delta * 100, ciLowPp: ci.low * 100, ciHighPp: ci.high * 100,
@@ -150,6 +166,7 @@ export function summarize(model: string, trials: Trial[], reps: number): { effec
     controlDeltaPp: control.length ? avg(control.map((p) => p.skillRate - p.baseline)) * 100 : null,
     activationRate: activation, tasks: target.length, trials: trials.length, erroredTrials: trials.length - valid.length,
     discriminativeTasks: discriminative, tokensBaseline: tokensOf("baseline"), tokensSkill: tokensOf("skill"), notes,
+    ...(procPaired.length ? { process: { tasks: procPaired.length, baselineRate: avg(procPaired.map((e) => rate(e.base))), skillRate: avg(procPaired.map((e) => rate(e.skill))) } } : {}),
   };
   const examples = target.filter((p) => Math.abs(p.skillRate - p.baseline) >= 0.5).map((p): TrialExample => ({
     taskId: p.task.id, model, kind: p.skillRate > p.baseline ? "helped" : "hurt",
@@ -182,11 +199,11 @@ export async function runEval(o: EvalOptions): Promise<EvalResult> {
     return true;
   };
 
-  type Job = { client: ModelClient; task: Task; arm: Trial["arm"] };
+  type Job = { client: ModelClient; task: Task; arm: Trial["arm"]; rep: number };
   const jobs: Job[] = [];
   // Arms are interleaved so that rate limits or drift during a run hit both arms alike.
   for (let r = 0; r < o.reps; r++) for (const task of o.suite.tasks) for (const client of o.clients) {
-    jobs.push({ client, task, arm: "baseline" }, { client, task, arm: "skill" });
+    jobs.push({ client, task, arm: "baseline", rep: r }, { client, task, arm: "skill", rep: r });
   }
 
   const trials: Trial[] = [];
@@ -196,7 +213,7 @@ export async function runEval(o: EvalOptions): Promise<EvalResult> {
       if (stoppedReason) return;
       const j = jobs[cursor++];
       if (!j) return;
-      trials.push(await runTrial(o, j.client, j.task, j.arm, spendFor(j.client.id), spendJudge));
+      trials.push(await runTrial(o, j.client, j.task, j.arm, j.rep, spendFor(j.client.id), spendJudge));
       o.onProgress?.(++done, jobs.length);
     }
   };
@@ -216,6 +233,16 @@ export async function runEval(o: EvalOptions): Promise<EvalResult> {
     ...(o.price ? { costUsd: Math.round(usd * 100) / 100 } : {}),
     tasks: o.suite.tasks.map(({ id, kind, prompt }) => ({ id, kind, prompt })),
     ...(visual ? { visual } : {}),
+    trials: trials.map(trialRecord),
+  };
+}
+
+export function trialRecord(t: Trial): TrialRecord {
+  return {
+    model: t.model, taskId: t.task.id, arm: t.arm, rep: t.rep ?? 0, passed: t.passed, errored: t.errored, stop: t.stop, tokens: t.tokens,
+    ...(t.error ? { error: t.error } : {}), ...(t.failures?.length ? { failures: t.failures } : {}),
+    ...(t.process !== undefined ? { process: t.process, processFailures: t.processFailures ?? [] } : {}),
+    ...(t.actions ? { actions: t.actions } : {}),
   };
 }
 

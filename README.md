@@ -148,10 +148,25 @@ Grading is deterministic. Besides presence checks (`file_exists`, `file_contains
 | `render` | Opens an HTML file (or mounts a React component bundled with esbuild) in headless Chromium at each viewport, 390, 768 and 1440 px by default. Fails on horizontal overflow or console errors, then runs assertions measured in the page: WCAG contrast of text against what is really behind it (gradient stops included), a focus ring reached with Tab, motion under emulated `prefers-reduced-motion`, fluid scaling across viewports, computed styles, paint order, isometric edge angles, canvas pixels that change over time, A4 page count in print. Saves a full-page screenshot per viewport. |
 | `behaviour` | Scripted interaction: clicks, keys, Tab and typing, with DOM expectations in between (the modal is hidden after Escape, focus went back to the trigger). |
 | `tdd_process` | The agent's tests pass on the final code, fail when the original implementation files are put back, and fail on every listed mutant of the final code (for example an override with an off-by-one at a tier boundary). Each variant runs in its own copy of the workspace. |
+| `tdd_order` | A process check, reported apart from pass rates: the agent wrote a test, saw it fail, then changed the code and saw it pass, in that order (see below). |
 
-The browser checks run inside the sandbox image (`sandbox/browser-check.mjs`, with Playwright under `/opt/akula`, outside the workspace), with no network: requests to anything but local files are refused and not counted as page errors. Page code runs only in Chromium; the grader never imports workspace code. `npx tsx evals/validate.mts <suite.json> --verbose` proves each task fails untouched and passes on a hand-written reference (`<suite>.solutions.json`).
+The browser checks run inside the sandbox image (`sandbox/browser-check.mjs`, with Playwright under `/opt/akula`, outside the workspace), with no network: requests to anything but local files are refused and not counted as page errors. Page code runs only in Chromium; the grader never imports workspace code. `npx tsx evals/validate.mts <suite.json> --verbose` proves each task fails untouched and passes on a hand-written reference (`<suite>.solutions.json`); a task without a reference counts as broken unless `--allow-unverified` is given.
 
-Limits: `tdd_process` shows the tests catch the missing change and the mutants, not the order in which the agent wrote files. `motion` sees CSS and Web Animations, not animations driven by `requestAnimationFrame`. A `js` assertion runs in the page, so a page could in principle tamper with the globals it reads.
+### Action log and the test-first order
+
+Every trial keeps a log of what the agent did, in order: the turn, each file it wrote, each command (first line only, at most 200 characters, with anything that looks like a key masked) with its exit code, whether the output showed a failing or passing test run, and which workspace files a command created, changed or removed (read from disk before and after, so heredocs and `sed -i` count as writes). No file contents and no command output are kept. The trials, with their logs and failed checks, are stored in `eval_trials` on the host that ran them and are never published; `npm run cli -- trials <slug> [task] --actions` prints them. The log is what explains a failure after the fact: a format check that failed because the agent never wrote the file, or wrote it somewhere else, shows up there.
+
+`tdd_order` is a process check read from that log. It holds when:
+
+1. a test file (by default `test_*.py`, `*_test.py`, `*.test.*`, `*.spec.*`, `tests/**`, `test/**`, `__tests__/**`; `__init__.py` never counts) was written before the first change to any implementation file,
+2. a test run failed after that write and in an earlier turn than the first implementation change (RED), and
+3. a test run passed after the change (GREEN).
+
+A test run is a known runner (unittest, pytest, node --test, vitest, jest, npm test and others) or an interpreter started on a test file; `testCommand` takes a pattern instead. Exit codes 126 and 127, timeouts and refused calls are not a RED. A run piped through `tail` exits 0, so a runner's own failure line (`FAILED (failures=1)`, `1 failed`) also counts as failing. The RED run must come in an earlier turn than the code because calls sent together in one turn were chosen before any of their results came back: writing the test, running it and writing the code in one turn is not test-first, whatever the order of the calls.
+
+Process checks never decide whether a trial passed. Each model's effect gets a separate `process` entry (the share of target runs on those tasks where the order held, with and without the skill), shown on the report as "Test-first order", outside the success rates and the verdict. That keeps pass rates comparable with runs and suites that had no order check: adding `tdd_order` to a task changes nothing that was measured before. `tdd_process` and `tdd_order` answer different questions: the first whether the tests are good, the second whether they came first.
+
+Limits: `tdd_order` sees actions, not intent: a test file written first that tests something else still counts, which is why the TDD suites pair it with `tdd_process`. `motion` sees CSS and Web Animations, not animations driven by `requestAnimationFrame`. A `js` assertion runs in the page, so a page could in principle tamper with the globals it reads.
 
 Generated suites are held to this too: for a skill whose claim is about quality (interface, visuals, a testing process), a target task graded only by presence or regex checks is dropped, as is any task whose checks already pass before the agent starts.
 
@@ -167,6 +182,7 @@ Generated suites are held to this too: for a skill whose claim is about quality 
 | `npm run cli -- publish <slug>` | Show the report in the catalog |
 | `npm run cli -- unpublish <slug>` | Remove from the catalog |
 | `npm run cli -- doctor` | Check keys, Docker and the sandbox image |
+| `npm run cli -- trials <slug> [task] [--actions]` | Print the newest run's trials: failed checks, the process result and, with `--actions`, the action log |
 | `npm test` | Run the tests |
 | `npm run typecheck` | TypeScript check |
 

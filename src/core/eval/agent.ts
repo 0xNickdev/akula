@@ -2,6 +2,7 @@ import { mkdir, readdir, readFile, realpath, stat, writeFile } from "node:fs/pro
 import { dirname, normalize, resolve, sep } from "node:path";
 import type { ModelClient, ToolCall, ToolDef, ToolResult, Turn } from "./model";
 import type { Sandbox } from "./sandbox";
+import { changedFiles, MAX_ACTIONS, normPath, outputVerdict, shortCommand, snapshot, type Action } from "./actions";
 
 const obj = (properties: Record<string, unknown>, required: string[]): ToolDef["parameters"] =>
   ({ type: "object", properties, required, additionalProperties: false });
@@ -21,6 +22,8 @@ export interface AgentRun {
   steps: number;
   tokens: number;
   activated: boolean;
+  /** Every tool call in order: paths, commands and exit codes, never contents. */
+  actions: Action[];
 }
 
 /** Resolves inside the workspace and follows symlinks, so a planted link cannot leave it. */
@@ -40,7 +43,7 @@ async function inside(ws: string, p: unknown): Promise<string> {
   return full;
 }
 
-async function callTool(c: ToolCall, ws: string, sandbox: Sandbox, timeoutMs: number): Promise<string> {
+async function callTool(c: ToolCall, ws: string, sandbox: Sandbox, timeoutMs: number, act: Partial<Action>): Promise<string> {
   switch (c.name) {
     case "list_files": {
       const dir = await inside(ws, c.input.path);
@@ -59,7 +62,15 @@ async function callTool(c: ToolCall, ws: string, sandbox: Sandbox, timeoutMs: nu
       return "ok";
     }
     case "run_command": {
+      // Agents write files with the shell too (heredocs, sed -i), so what a command changed is read from disk.
+      const before = await snapshot(ws);
       const r = await sandbox.exec(ws, String(c.input.command ?? ""), timeoutMs);
+      act.exit = r.exitCode;
+      if (r.timedOut) act.timedOut = true;
+      const out = outputVerdict(r.stdout, r.stderr);
+      if (out) act.out = out;
+      const changed = changedFiles(before, await snapshot(ws));
+      if (changed.length) act.changed = changed;
       return `exit=${r.exitCode}${r.timedOut ? " (timeout)" : ""}\n${r.stdout}\n${r.stderr}`.trim();
     }
     default: throw new Error(`Unknown tool ${c.name}`);
@@ -84,10 +95,23 @@ export interface AgentOptions {
   onTool?: (call: ToolCall) => void;
 }
 
+const TOOL_KIND: Record<string, Action["tool"]> = { list_files: "list", read_file: "read", write_file: "write", run_command: "run" };
+
+function newAction(c: ToolCall, i: number, step: number, ms: number): Partial<Action> {
+  const tool = TOOL_KIND[c.name];
+  if (!tool) return {};
+  const a: Partial<Action> = { i, step, ms, tool };
+  if (tool === "run") a.cmd = shortCommand(String(c.input.command ?? ""));
+  else if (typeof c.input.path === "string") a.path = normPath(c.input.path).slice(0, 200);
+  return a;
+}
+
 export async function runAgent(o: AgentOptions): Promise<AgentRun> {
   const maxSteps = o.maxSteps ?? 24;
   const session = o.client.session(o.system, o.tools ?? TOOLS);
   let tokens = 0, steps = 0, activated = false, finalText = "";
+  const actions: Action[] = [];
+  const started = Date.now();
   const account = (t: Turn) => {
     const used = t.inputTokens + t.outputTokens;
     tokens += used;
@@ -99,11 +123,11 @@ export async function runAgent(o: AgentOptions): Promise<AgentRun> {
   for (;;) {
     steps++;
     const within = account(turn);
-    if (turn.stop === "refusal") return { finalText, stop: "refusal", steps, tokens, activated };
-    if (turn.stop === "truncated") return { finalText, stop: "truncated", steps, tokens, activated };
-    if (turn.toolCalls.length === 0) return { finalText, stop: "done", steps, tokens, activated };
-    if (!within) return { finalText, stop: "budget", steps, tokens, activated };
-    if (steps >= maxSteps) return { finalText, stop: "max_steps", steps, tokens, activated };
+    if (turn.stop === "refusal") return { finalText, stop: "refusal", steps, tokens, activated, actions };
+    if (turn.stop === "truncated") return { finalText, stop: "truncated", steps, tokens, activated, actions };
+    if (turn.toolCalls.length === 0) return { finalText, stop: "done", steps, tokens, activated, actions };
+    if (!within) return { finalText, stop: "budget", steps, tokens, activated, actions };
+    if (steps >= maxSteps) return { finalText, stop: "max_steps", steps, tokens, activated, actions };
 
     const results: ToolResult[] = [];
     for (const c of turn.toolCalls) {
@@ -111,11 +135,14 @@ export async function runAgent(o: AgentOptions): Promise<AgentRun> {
       if (o.skillFile && c.name === "read_file" && typeof c.input.path === "string") {
         if (normalize(c.input.path) === o.skillFile) activated = true;
       }
+      const act = newAction(c, actions.length, steps, Date.now() - started);
       try {
-        results.push({ id: c.id, output: (await callTool(c, o.workspace, o.sandbox, o.commandTimeoutMs ?? 60_000)).slice(0, 48_000), isError: false });
+        results.push({ id: c.id, output: (await callTool(c, o.workspace, o.sandbox, o.commandTimeoutMs ?? 60_000, act)).slice(0, 48_000), isError: false });
       } catch (e) {
+        act.error = true;
         results.push({ id: c.id, output: (e as Error).message, isError: true });
       }
+      if (act.tool && actions.length < MAX_ACTIONS) actions.push(act as Action);
     }
     turn = await session.continueWith(results);
   }

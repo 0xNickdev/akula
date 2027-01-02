@@ -4,7 +4,7 @@ import { dirname, join } from "node:path";
 import { z } from "zod";
 import type { SkillBundle } from "../types";
 import type { ModelClient } from "./model";
-import { isPresenceCheck, patternError, PRESENCE_TYPES, runChecks } from "./checks";
+import { isPresenceCheck, patternError, PRESENCE_TYPES, PROCESS_TYPES, runChecks } from "./checks";
 import { scratchRoot, type Sandbox } from "./sandbox";
 import { SuiteSchema, TaskSchema, type Suite, type Task } from "./suite";
 
@@ -80,14 +80,15 @@ export async function dropTrivialTasks(tasks: Task[], o: DropOptions = {}): Prom
   for (const t of tasks) {
     const bad = t.checks.map(patternError).find((e) => e !== null);
     if (bad) { drop(t, `a pattern does not compile: ${bad}`); continue; }
-    if (focus && t.kind === "target" && t.checks.every(isPresenceCheck)) { drop(t, "only presence or regex checks, for a skill that claims quality"); continue; }
+    const graded = t.checks.filter((c) => !PROCESS_TYPES.has(c.type));
+    if (focus && t.kind === "target" && graded.every(isPresenceCheck)) { drop(t, "only presence or regex checks, for a skill that claims quality"); continue; }
     const ws = await mkdtemp(join(scratchRoot(), "akula-pre-"));
     try {
       for (const [p, c] of Object.entries(t.fixtures)) {
         await mkdir(dirname(join(ws, p)), { recursive: true });
         await writeFile(join(ws, p), c);
       }
-      const needsSandbox = t.checks.some((c) => !PRESENCE_TYPES.has(c.type));
+      const needsSandbox = graded.some((c) => !PRESENCE_TYPES.has(c.type));
       const canRun = !needsSandbox || !!o.sandbox;
       const passes = canRun && (await runChecks(t.checks, ws, "", o.sandbox ?? null, { fixtures: t.fixtures }));
       if (passes) drop(t, "passes before any work"); else kept.push(t);

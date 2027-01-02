@@ -12,7 +12,8 @@ import { measureConfig, measureLoop, spentThisMonth } from "@/worker/measure";
 import { configuredModelIds } from "@/core/eval/models";
 import { createSandbox } from "@/core/eval/sandbox";
 import { SuiteSchema, type Task } from "@/core/eval/suite";
-import { bundleOf, getSkill, enqueue, refreshReport, saveScan, saveSuite, saveVersion, setPublished } from "@/db/repo";
+import { bundleOf, getSkill, enqueue, refreshReport, saveScan, saveSuite, saveVersion, setPublished, trialsOf } from "@/db/repo";
+import { formatActions } from "@/core/eval/actions";
 
 const SEED: { url: string; only?: string[] }[] = [
   { url: "https://github.com/anthropics/skills", only: ["skills/frontend-design/SKILL.md", "skills/pdf/SKILL.md", "skills/docx/SKILL.md", "skills/xlsx/SKILL.md", "skills/pptx/SKILL.md", "skills/skill-creator/SKILL.md", "skills/webapp-testing/SKILL.md", "skills/mcp-builder/SKILL.md", "skills/canvas-design/SKILL.md", "skills/brand-guidelines/SKILL.md"] },
@@ -107,6 +108,21 @@ async function main() {
       if (!res.ok) process.exit(1);
       break;
     }
+    case "trials": {
+      // What each trial of the newest run did: checks that failed, the process result and the action log.
+      const s = getSkill(db(), args[0]!);
+      if (!s?.latest_version_id) throw new Error("Skill not found");
+      const run = args.find((a) => a.startsWith("--run="))?.slice(6);
+      const got = trialsOf(db(), s.latest_version_id, { ...(run ? { runId: Number(run) } : {}), ...(args[1] && !args[1].startsWith("--") ? { taskId: args[1] } : {}) });
+      if (!got) throw new Error("This skill has no eval run");
+      if (!got.trials.length) console.log(`Run ${got.runId} has no stored trials (it ran before trials were kept).`);
+      for (const t of got.trials) {
+        console.log(`\n${t.taskId}  ${t.model}  ${t.arm} #${t.rep + 1}  ${t.errored ? `errored (${t.error ?? t.stop})` : t.passed ? "passed" : "failed"}${t.process === undefined ? "" : `  process ${t.process ? "held" : "did not hold"}`}  stop=${t.stop} tokens=${t.tokens}`);
+        for (const f of [...(t.failures ?? []), ...(t.processFailures ?? [])]) console.log(`  ! ${f}`);
+        if (args.includes("--actions")) for (const line of formatActions(t.actions ?? [])) console.log(`  ${line}`);
+      }
+      break;
+    }
     case "detonate": {
       const s = getSkill(db(), args[0]!);
       if (!s?.latest_version_id) throw new Error("Skill not found");
@@ -142,7 +158,7 @@ async function main() {
       break;
     }
     default:
-      console.log("Commands: seed | add <url> | publish <slug> | unpublish <slug> | suite <slug> <file.json> [--draft] | eval <slug> [reps] [provider:model,...] | push <slug> | detonate <slug> | composition | doctor");
+      console.log("Commands: seed | add <url> | publish <slug> | unpublish <slug> | suite <slug> <file.json> [--draft] | eval <slug> [reps] [provider:model,...] | push <slug> | trials <slug> [task] [--actions] [--run=<id>] | detonate <slug> | composition | doctor");
   }
 }
 

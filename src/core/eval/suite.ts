@@ -93,6 +93,16 @@ export const CheckSchema = z.discriminatedUnion("type", [
     /** Original content of the implementation files; defaults to the task fixtures (a missing fixture means the file did not exist). */
     original: z.record(relPath, z.string().max(100_000)).optional(),
     mutants: z.array(MutantSchema).max(8).default([]) }),
+  /**
+   * A process check, read from the agent's action log and reported apart from pass rates: a test file
+   * was written before the first change to the implementation, a test run failed after that and in an
+   * earlier turn than the change (RED), and a later test run passed (GREEN).
+   */
+  z.object({ type: z.literal("tdd_order"), implementation: z.array(relPath).min(1).max(10),
+    /** Globs that name test files. Defaults to test_*.py, *_test.py, *.test.*, *.spec.*, tests/**, test/**, __tests__/**. */
+    tests: z.array(z.string().min(1).max(100)).max(10).optional(),
+    /** A pattern that picks out test runs among the commands, instead of the built-in runner list. */
+    testCommand: pattern.optional() }),
 ]);
 
 export const TaskSchema = z.object({

@@ -151,6 +151,20 @@ export default async function ReportPage({ params }: Params) {
             {ev.effects.flatMap((e) => e.notes).length > 0 && (
               <ul className="notes">{[...new Set(ev.effects.flatMap((e) => e.notes))].map((n) => <li key={n}>{n}</li>)}</ul>
             )}
+            {ev.effects.some((e) => e.process) && (
+              <>
+                <h3>Test-first order</h3>
+                <p className="section-note">
+                  Share of runs where the agent wrote a test, ran it and saw it fail, then changed the code and saw it pass, read from the log of what it did.
+                  Counted only on tasks that check it, and kept apart: it is not part of the success rates or the conclusion.
+                </p>
+                <ul className="compat value">
+                  {ev.effects.filter((e) => e.process).map((e) => (
+                    <li key={e.model}><code>{shortModel(e.model)}</code><span className="muted">without skill {Math.round(e.process!.baselineRate * 100)}%, with skill {Math.round(e.process!.skillRate * 100)}%, over {e.process!.tasks} tasks</span></li>
+                  ))}
+                </ul>
+              </>
+            )}
             <h3>What the gain costs</h3>
             <ul className="compat value">
               {ev.effects.map((e) => {
