@@ -4,7 +4,7 @@ import { dirname, join } from "node:path";
 import { z } from "zod";
 import type { SkillBundle } from "../types";
 import type { ModelClient } from "./model";
-import { runChecks } from "./checks";
+import { patternError, runChecks } from "./checks";
 import { scratchRoot } from "./sandbox";
 import { SuiteSchema, TaskSchema, type Suite, type Task } from "./suite";
 
@@ -37,10 +37,14 @@ export function parseSuiteJson(text: string): z.infer<typeof SuiteSchema> {
   return SuiteSchema.parse({ tasks: tasks.slice(0, 40) });
 }
 
-/** Drops tasks whose checks pass on the untouched fixtures: they cannot measure anything. */
+/**
+ * Drops tasks that cannot measure anything: their checks pass on the untouched fixtures,
+ * or a check pattern does not compile (it would error every run instead of grading it).
+ */
 export async function dropTrivialTasks(tasks: Task[]): Promise<{ kept: Task[]; dropped: string[] }> {
   const kept: Task[] = [], dropped: string[] = [];
   for (const t of tasks) {
+    if (t.checks.some((c) => patternError(c) !== null)) { dropped.push(t.id); continue; }
     const ws = await mkdtemp(join(scratchRoot(), "akula-pre-"));
     try {
       for (const [p, c] of Object.entries(t.fixtures)) {

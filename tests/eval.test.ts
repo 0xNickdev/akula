@@ -6,6 +6,7 @@ import { createSandbox, MacosSandbox, type Sandbox } from "@/core/eval/sandbox";
 import { runAgent } from "@/core/eval/agent";
 import { baselineSystem, runEval, summarize } from "@/core/eval/runner";
 import { dropTrivialTasks, generationPrompt, parseSuiteJson } from "@/core/eval/generate";
+import { patternRegExp, runCheck } from "@/core/eval/checks";
 import { SuiteSchema, type Suite, type Task } from "@/core/eval/suite";
 import { bundle, scriptedClient } from "./helpers";
 
@@ -149,6 +150,20 @@ describe("suite generation", () => {
     const trivial: Task = { ...task("easy"), fixtures: { "out.txt": "good" } };
     const { kept, dropped } = await dropTrivialTasks([trivial, task("real")]);
     expect(dropped).toEqual(["easy"]);
+    expect(kept.map((t) => t.id)).toEqual(["real"]);
+  });
+  it("reads leading inline flags such as (?i) the way the model meant them", async () => {
+    expect(patternRegExp("(?i)display").test("DISPLAY: grid")).toBe(true);
+    expect(patternRegExp("(?is)a.b").test("A\nb")).toBe(true);
+    expect(patternRegExp("^b").test("a\nb")).toBe(true);
+    expect(patternRegExp("display").test("DISPLAY")).toBe(false);
+    expect(await runCheck({ type: "output_matches", pattern: "(?i)done" }, "/nonexistent", "DONE", null)).toBe(true);
+  });
+  it("drops tasks whose check pattern does not compile", async () => {
+    const broken: Task = { ...task("broken"), checks: [{ type: "output_matches", pattern: "(?x) a b" }] };
+    const midFlag: Task = { ...task("mid"), checks: [{ type: "file_contains", path: "out.txt", pattern: "a(?i)b" }] };
+    const { kept, dropped } = await dropTrivialTasks([broken, midFlag, task("real")]);
+    expect(dropped).toEqual(["broken", "mid"]);
     expect(kept.map((t) => t.id)).toEqual(["real"]);
   });
   it("rejects unsafe fixture paths and malformed output", () => {
