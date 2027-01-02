@@ -99,7 +99,7 @@ export async function measureOnce(d: Database.Database, c: MeasureConfig, log = 
     if (!suite) {
       await report({ progress: "Writing tasks" });
       const writer = models.includes(c.suiteModel) ? c.suiteModel : models[0]!;
-      const g = await generateSuite(job.bundle, createClient(writer));
+      const g = await generateSuite(job.bundle, createClient(writer), 8, 3, createSandbox());
       // Generation tokens are not split by direction, so they are priced as output: the dearer side.
       spent += costUsd(writer, 0, g.tokens);
       if (g.suite.tasks.filter((t) => t.kind === "target").length < 3) throw new Error("Could not write enough gradable tasks for this skill.");

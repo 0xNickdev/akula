@@ -139,6 +139,26 @@ Scanning works immediately and needs no API keys.
 
 Every run costs money. `AKULA_TOKEN_BUDGET` caps it. Without your own task suite Akula generates one, but that report cannot receive **Use**. To supply a suite: `npm run cli -- suite <slug> tasks.json`.
 
+### How a trial is graded
+
+Grading is deterministic. Besides presence checks (`file_exists`, `file_contains`, `output_matches` and so on) and `command` checks that run code, a task can use outcome checks that see what the work does:
+
+| Check | What it proves |
+|---|---|
+| `render` | Opens an HTML file (or mounts a React component bundled with esbuild) in headless Chromium at each viewport, 390, 768 and 1440 px by default. Fails on horizontal overflow or console errors, then runs assertions measured in the page: WCAG contrast of text against what is really behind it (gradient stops included), a focus ring reached with Tab, motion under emulated `prefers-reduced-motion`, fluid scaling across viewports, computed styles, paint order, isometric edge angles, canvas pixels that change over time, A4 page count in print. Saves a full-page screenshot per viewport. |
+| `behaviour` | Scripted interaction: clicks, keys, Tab and typing, with DOM expectations in between (the modal is hidden after Escape, focus went back to the trigger). |
+| `tdd_process` | The agent's tests pass on the final code, fail when the original implementation files are put back, and fail on every listed mutant of the final code (for example an override with an off-by-one at a tier boundary). Each variant runs in its own copy of the workspace. |
+
+The browser checks run inside the sandbox image (`sandbox/browser-check.mjs`, with Playwright under `/opt/akula`, outside the workspace), with no network: requests to anything but local files are refused and not counted as page errors. Page code runs only in Chromium; the grader never imports workspace code. `npx tsx evals/validate.mts <suite.json> --verbose` proves each task fails untouched and passes on a hand-written reference (`<suite>.solutions.json`).
+
+Limits: `tdd_process` shows the tests catch the missing change and the mutants, not the order in which the agent wrote files. `motion` sees CSS and Web Animations, not animations driven by `requestAnimationFrame`. A `js` assertion runs in the page, so a page could in principle tamper with the globals it reads.
+
+Generated suites are held to this too: for a skill whose claim is about quality (interface, visuals, a testing process), a target task graded only by presence or regex checks is dropped, as is any task whose checks already pass before the agent starts.
+
+### Optional visual judge
+
+`AKULA_VISUAL_JUDGE=1` turns on a model that scores the saved screenshots on a fixed rubric (isometry, composition, contrast, hierarchy, 0 to 5). It is off by default. It is a model's judgement, not a measurement: it is reported separately under `visual` and never changes a pass, a rate or the verdict. It costs one call per judged trial, about $0.011 per trial on claude-sonnet-5-6 or $0.0005 on claude-haiku-5-5 for three screenshots (`AKULA_VISUAL_JUDGE_MODEL` picks the model), and its tokens count against the run's caps. `AKULA_SHOTS_DIR` keeps every trial's screenshots.
+
 ## Commands
 
 | Command | What it does |

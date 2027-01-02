@@ -8,6 +8,7 @@ import { configuredModelIds, costUsd, createClient } from "@/core/eval/models";
 import { createSandbox } from "@/core/eval/sandbox";
 import { generateSuite } from "@/core/eval/generate";
 import { runEval } from "@/core/eval/runner";
+import { AnthropicVisualJudge, visualJudgeEnabled } from "@/core/eval/judge";
 import { auditText } from "@/core/audit/llmAudit";
 import { bundleOf, jobProgress, requestMeasurement, latestSuite, refreshReport, saveAudit, saveEval, saveScan, saveSuite, saveVersion, type Job } from "@/db/repo";
 import type { EvalResult, ScanResult, SkillBundle } from "@/core/types";
@@ -79,7 +80,7 @@ export async function evaluate(d: Database.Database, job: Job) {
   let suite = latestSuite(d, p.skillId);
   if (!suite) {
     jobProgress(d, job.id, "Generating tasks");
-    suite = (await generateSuite(bundle, clients[0]!)).suite;
+    suite = (await generateSuite(bundle, clients[0]!, 8, 3, sandbox)).suite;
     saveSuite(d, p.skillId, suite);
   }
   const result = await runEval({
@@ -88,6 +89,9 @@ export async function evaluate(d: Database.Database, job: Job) {
     price: costUsd,
     ...(process.env.AKULA_USD_BUDGET ? { usdBudget: Number(process.env.AKULA_USD_BUDGET) } : {}),
     onProgress: (done, total) => jobProgress(d, job.id, `Runs: ${done} of ${total}`),
+    // Off unless AKULA_VISUAL_JUDGE=1. A model opinion on screenshots, reported apart from the verdict.
+    ...(visualJudgeEnabled() ? { visualJudge: new AnthropicVisualJudge(process.env.AKULA_VISUAL_JUDGE_MODEL || undefined) } : {}),
+    ...(process.env.AKULA_SHOTS_DIR ? { keepShotsDir: process.env.AKULA_SHOTS_DIR } : {}),
   });
   const merged = p.models?.length ? withEarlierModels(d, p.versionId, result) : result;
   saveEval(d, p.versionId, merged);
