@@ -4,7 +4,7 @@ import { bundleFromRepo, fetchRepo, findSkills, parseGithubUrl } from "@/core/in
 import { deepScan } from "@/core/scan/deep";
 import { detonate } from "@/core/scan/detonate";
 import { statusOf } from "@/core/scan/scan";
-import { configuredModelIds, createClient } from "@/core/eval/models";
+import { configuredModelIds, costUsd, createClient } from "@/core/eval/models";
 import { createSandbox } from "@/core/eval/sandbox";
 import { generateSuite } from "@/core/eval/generate";
 import { runEval } from "@/core/eval/runner";
@@ -85,12 +85,14 @@ export async function evaluate(d: Database.Database, job: Job) {
   const result = await runEval({
     bundle, suite, clients, sandbox, reps: p.reps ?? 3,
     tokenBudget: Number(process.env.AKULA_TOKEN_BUDGET || 5_000_000),
+    price: costUsd,
+    ...(process.env.AKULA_USD_BUDGET ? { usdBudget: Number(process.env.AKULA_USD_BUDGET) } : {}),
     onProgress: (done, total) => jobProgress(d, job.id, `Runs: ${done} of ${total}`),
   });
   const merged = p.models?.length ? withEarlierModels(d, p.versionId, result) : result;
   saveEval(d, p.versionId, merged);
   refreshReport(d, p.versionId);
-  return { tokensUsed: result.tokensUsed, complete: result.complete };
+  return { tokensUsed: result.tokensUsed, costUsd: result.costUsd, complete: result.complete, stoppedReason: result.stoppedReason };
 }
 
 export async function audit(d: Database.Database, job: Job) {

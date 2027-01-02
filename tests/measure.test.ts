@@ -84,6 +84,7 @@ describe("spending", () => {
   it("prices unknown models as expensive", () => {
     expect(costUsd("anthropic:claude-haiku-5-5", 1e6, 1e6)).toBeCloseTo(0.6);
     expect(costUsd("someone:new-model", 1e6, 0)).toBeGreaterThanOrEqual(10);
+    expect(costUsd("anthropic:claude-sonnet-5-6", 1e6, 1e6)).toBeCloseTo(12);
   });
 });
 
