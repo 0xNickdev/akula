@@ -12,7 +12,7 @@ const mono = JetBrains_Mono({ subsets: ["latin", "cyrillic"], variable: "--font-
 
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
-  twitter: { card: "summary", site: "@AkulaApp" },
+  twitter: { card: "summary" },
   title: { default: "Akula: verify AI agent skills", template: "%s · Akula" },
   description: "Is a skill safe, and does it actually help your agent? Security scanning and measured effect per model.",
 };

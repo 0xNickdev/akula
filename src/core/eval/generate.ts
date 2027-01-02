@@ -58,7 +58,15 @@ export async function dropTrivialTasks(tasks: Task[]): Promise<{ kept: Task[]; d
 }
 
 export async function generateSuite(b: SkillBundle, client: ModelClient, targets = 8, controls = 3): Promise<{ suite: Suite; dropped: string[]; tokens: number }> {
-  const { text, tokens } = await client.complete(SYSTEM, generationPrompt(b, targets, controls));
-  const { kept, dropped } = await dropTrivialTasks(parseSuiteJson(text).tasks);
-  return { suite: { id: randomUUID(), origin: "generated", reviewed: false, tasks: kept }, dropped, tokens };
+  // A model sometimes returns broken JSON (an unescaped quote in a fixture). Ask again instead of failing the run.
+  let tokens = 0, last: unknown = null;
+  for (let attempt = 0; attempt < 3; attempt++) {
+    const r = await client.complete(SYSTEM, generationPrompt(b, targets, controls));
+    tokens += r.tokens;
+    let parsed: z.infer<typeof SuiteSchema>;
+    try { parsed = parseSuiteJson(r.text); } catch (e) { last = e; continue; }
+    const { kept, dropped } = await dropTrivialTasks(parsed.tasks);
+    return { suite: { id: randomUUID(), origin: "generated", reviewed: false, tasks: kept }, dropped, tokens };
+  }
+  throw last instanceof Error ? last : new Error("The model did not return a usable suite");
 }
