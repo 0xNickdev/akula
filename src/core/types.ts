@@ -136,6 +136,8 @@ export interface EvalResult {
   costUsd?: number;
   /** What was actually measured, so a reader can judge the tasks. Older runs do not have it. */
   tasks?: { id: string; kind: "target" | "control"; prompt: string }[];
+  /** Optional model judgement of screenshots, only when the operator turned it on. Never part of the verdict. */
+  visual?: { judge: string; note: string; trials: number; tokens: number; byModel: { model: string; baseline: Record<string, number>; skill: Record<string, number> }[] };
 }
 
 export interface AuditNote {

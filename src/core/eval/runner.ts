@@ -1,9 +1,10 @@
-import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
+import { cp, mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import type { EvalResult, ModelEffect, SkillBundle, TrialExample } from "../types";
 import { safeRelative } from "../ingest/bundle";
 import { runAgent, type AgentStop } from "./agent";
-import { runChecks } from "./checks";
+import { gradeChecks } from "./checks";
+import { loadShots, type VisualJudge } from "./judge";
 import type { ModelClient } from "./model";
 import { scratchRoot, type Sandbox } from "./sandbox";
 import { pairedBootstrap, verdictOf } from "./stats";
@@ -40,7 +41,13 @@ async function prepareWorkspace(task: Task, bundle: SkillBundle | null): Promise
   return ws;
 }
 
-interface Trial { model: string; task: Task; arm: "baseline" | "skill"; passed: boolean; errored: boolean; tokens: number; activated: boolean; stop: AgentStop | "error"; error?: string }
+interface Trial {
+  model: string; task: Task; arm: "baseline" | "skill"; passed: boolean; errored: boolean; tokens: number; activated: boolean; stop: AgentStop | "error"; error?: string;
+  /** Which checks failed, for reading a run afterwards. */
+  failures?: string[];
+  /** The optional visual judge's scores. Never used for passed. */
+  visual?: Record<string, number>;
+}
 
 export interface EvalOptions {
   bundle: SkillBundle;
@@ -55,11 +62,18 @@ export interface EvalOptions {
   price?: (clientId: string, inputTokens: number, outputTokens: number) => number;
   concurrency?: number;
   onProgress?: (done: number, total: number) => void;
+  /**
+   * Optional model judgement of the screenshots render and behaviour checks save. Off unless passed
+   * (see visualJudgeEnabled). It costs money per trial and is reported apart from pass rates.
+   */
+  visualJudge?: VisualJudge;
+  /** Copies each trial's screenshots here (model/task/arm-rep), so they can be judged or looked at later. */
+  keepShotsDir?: string;
 }
 
 const INFRA_STOPS: (AgentStop | "error")[] = ["error", "refusal", "budget"];
 
-async function runTrial(o: EvalOptions, client: ModelClient, task: Task, arm: Trial["arm"], spend: (i: number, out: number) => boolean): Promise<Trial> {
+async function runTrial(o: EvalOptions, client: ModelClient, task: Task, arm: Trial["arm"], spend: (i: number, out: number) => boolean, spendJudge: (i: number, out: number) => void): Promise<Trial> {
   const ws = await prepareWorkspace(task, arm === "skill" ? o.bundle : null);
   try {
     const run = await runAgent({
@@ -68,8 +82,21 @@ async function runTrial(o: EvalOptions, client: ModelClient, task: Task, arm: Tr
       ...(arm === "skill" ? { skillFile: `.skills/${skillSlug(o.bundle)}/${o.bundle.skillPath}` } : {}),
     });
     const errored = INFRA_STOPS.includes(run.stop);
-    const passed = !errored && (await runChecks(task.checks, ws, run.finalText, o.sandbox));
-    return { model: client.id, task, arm, passed, errored, tokens: run.tokens, activated: run.activated, stop: run.stop };
+    if (errored) return { model: client.id, task, arm, passed: false, errored, tokens: run.tokens, activated: run.activated, stop: run.stop };
+    const graded = await gradeChecks(task.checks, ws, run.finalText, o.sandbox, { fixtures: task.fixtures });
+    const trial: Trial = { model: client.id, task, arm, passed: graded.passed, errored, tokens: run.tokens, activated: run.activated, stop: run.stop, failures: graded.failures };
+    if (graded.shots.length && o.keepShotsDir) {
+      const dest = join(o.keepShotsDir, client.id.replace(/[^\w.-]+/g, "_"), task.id, `${arm}-${Date.now().toString(36)}`);
+      for (const s of graded.shots) await cp(join(ws, s), join(dest, s.split("/").pop()!)).catch(() => {});
+    }
+    if (graded.shots.length && o.visualJudge) {
+      try {
+        const v = await o.visualJudge.judge({ taskPrompt: task.prompt, shots: await loadShots(ws, graded.shots) });
+        trial.visual = v.scores;
+        spendJudge(v.inputTokens, v.outputTokens);
+      } catch { /* a failed judgement leaves the trial unjudged; it never changes passed */ }
+    }
+    return trial;
   } catch (e) {
     // Keys and tokens never appear in provider errors, but long bodies do: keep the first line only.
     const error = String((e as Error)?.message ?? e).split("\n")[0]!.replace(/"request_id":"[^"]*"/g, "").slice(0, 160);
@@ -131,11 +158,22 @@ export function summarize(model: string, trials: Trial[], reps: number): { effec
   return { effect, examples };
 }
 
+function meanScores(ts: Trial[]): Record<string, number> {
+  const sum: Record<string, number> = {}, n: Record<string, number> = {};
+  for (const t of ts) for (const [k, v] of Object.entries(t.visual ?? {})) { sum[k] = (sum[k] ?? 0) + v; n[k] = (n[k] ?? 0) + 1; }
+  return Object.fromEntries(Object.keys(sum).map((k) => [k, Math.round((sum[k]! / n[k]!) * 100) / 100]));
+}
+
 export async function runEval(o: EvalOptions): Promise<EvalResult> {
   const ready = await o.sandbox.available();
   if (!ready.ok) throw new Error(ready.reason ?? "Sandbox unavailable");
 
-  let used = 0, usd = 0, stoppedReason: string | null = null;
+  let used = 0, usd = 0, judgeTokens = 0, stoppedReason: string | null = null;
+  // The judge's spend counts against the same caps, so turning it on can never overspend a run.
+  const spendJudge = (input: number, output: number) => {
+    used += input + output; judgeTokens += input + output;
+    if (o.price && o.visualJudge) usd += o.price(o.visualJudge.id, input, output);
+  };
   const spendFor = (clientId: string) => (input: number, output: number) => {
     used += input + output;
     if (o.price) usd += o.price(clientId, input, output);
@@ -158,19 +196,26 @@ export async function runEval(o: EvalOptions): Promise<EvalResult> {
       if (stoppedReason) return;
       const j = jobs[cursor++];
       if (!j) return;
-      trials.push(await runTrial(o, j.client, j.task, j.arm, spendFor(j.client.id)));
+      trials.push(await runTrial(o, j.client, j.task, j.arm, spendFor(j.client.id), spendJudge));
       o.onProgress?.(++done, jobs.length);
     }
   };
   await Promise.all(Array.from({ length: o.concurrency ?? 3 }, worker));
 
   const parts = o.clients.map((c) => summarize(c.id, trials.filter((t) => t.model === c.id), o.reps));
+  const judged = trials.filter((t) => t.visual && t.task.kind === "target");
+  const visual = o.visualJudge && judged.length ? {
+    judge: o.visualJudge.id, note: "Model judgement of screenshots. Not part of pass rates or the verdict.",
+    trials: judged.length, tokens: judgeTokens,
+    byModel: o.clients.map((c) => ({ model: c.id, baseline: meanScores(judged.filter((t) => t.model === c.id && t.arm === "baseline")), skill: meanScores(judged.filter((t) => t.model === c.id && t.arm === "skill")) })),
+  } : undefined;
   return {
     suiteId: o.suite.id, suiteOrigin: o.suite.origin, suiteReviewed: o.suite.reviewed, reps: o.reps, sandbox: o.sandbox.kind,
     complete: stoppedReason === null, stoppedReason,
     effects: parts.map((p) => p.effect), examples: parts.flatMap((p) => p.examples).slice(0, 12), tokensUsed: used,
     ...(o.price ? { costUsd: Math.round(usd * 100) / 100 } : {}),
     tasks: o.suite.tasks.map(({ id, kind, prompt }) => ({ id, kind, prompt })),
+    ...(visual ? { visual } : {}),
   };
 }
 
