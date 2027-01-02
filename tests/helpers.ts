@@ -1,3 +1,4 @@
+import { spawn } from "node:child_process";
 import { bundleFromUpload } from "@/core/ingest/bundle";
 import type { ModelClient, ModelSession, ToolCall, Turn } from "@/core/eval/model";
 
@@ -19,5 +20,26 @@ export function scriptedClient(id: string, plan: (system: string, prompt: string
       };
     },
     async complete() { return { text: "{}", tokens: 1 }; },
+  };
+}
+
+/**
+ * Test double only: runs a shell command in a temp workspace on the host, for fixtures this
+ * file's own tests wrote. It is never used for skill code, which only runs in a real sandbox.
+ */
+export function hostShell(kind = "host-test"): import("@/core/eval/sandbox").Sandbox {
+  return {
+    kind,
+    async available() { return { ok: true }; },
+    exec(workspace, command, timeoutMs) {
+      return new Promise((resolve) => {
+        const p = spawn("/bin/sh", ["-c", command], { cwd: workspace, env: { PATH: process.env.PATH, HOME: workspace } as unknown as NodeJS.ProcessEnv });
+        let stdout = "", stderr = "";
+        p.stdout.on("data", (c: Buffer) => { stdout += c.toString(); });
+        p.stderr.on("data", (c: Buffer) => { stderr += c.toString(); });
+        const t = setTimeout(() => p.kill("SIGKILL"), timeoutMs);
+        p.on("close", (code) => { clearTimeout(t); resolve({ stdout, stderr, exitCode: code, timedOut: false }); });
+      });
+    },
   };
 }
