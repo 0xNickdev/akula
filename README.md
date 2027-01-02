@@ -40,6 +40,19 @@ Installing a third-party skill gives it a voice inside your agent, and often a s
 
 A report is bound to the bundle hash it was made for. Change one byte and it no longer applies.
 
+## Study: do the top agent skills help? (Jan 2027)
+
+<p align="center"><img src="docs/media/study-2027-01.png" alt="Akula study, January 2027" width="840"></p>
+
+We ran 5 of the most starred agent skills (mattpocock tdd, obra test-driven-development, anthropics frontend-design, ui-ux-pro-max, anatomy) with and without the skill on Claude Haiku 5.5 and Sonnet 5.6: 660 runs on human-revised task suites with browser and test-order checks.
+
+- No skill measurably raised the pass rate on either model.
+- Every skill cost more tokens, 1.2x to 19.9x.
+- anatomy lowered Haiku's pass rate by about 30 points in three separate measurements, while a blind review preferred its screenshots.
+- The TDD skills made Haiku write tests first far more often (71% to 96%, 35% to 83%); Sonnet's habits did not change.
+
+Suites are experimental, 3 reps, two models. Full write-up, method, caveats and a guide to testing your own skill: [the article on X](https://x.com/Johnnny_0x/status/2139381299811074363).
+
 ## Screens
 
 <table>
