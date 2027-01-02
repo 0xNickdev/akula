@@ -197,6 +197,14 @@ export function statusOf(counts: Record<Severity, number>): ScanStatus {
   return "pass";
 }
 
+// A line that names key files only to say they are refused (help text of a denylist), with nothing on it that reads,
+// copies or sends anything. It still gets its own finding; it just does not count as the "read" step of a leak chain.
+const REFUSAL_WORDS = /\b(refuse[ds]?|rejected|denied|blocked|skipped|excluded|never (read|opened|sent|quoted|uploaded)|not (read|opened|sent|quoted|uploaded))\b/i;
+const ACCESS_SYNTAX = /[\w$.\]]\(|\b(cat|cp|scp|tar|zip|base64|curl|wget|rsync|nc)\s|[|<>]|@\//;
+export function refusalMention(line: string): boolean {
+  return REFUSAL_WORDS.test(line) && !ACCESS_SYNTAX.test(line);
+}
+
 export function scanBundle(bundle: SkillBundle): ScanResult {
   const perms = extractPermissions(bundle);
   const findings: Finding[] = [];
@@ -213,7 +221,8 @@ export function scanBundle(bundle: SkillBundle): ScanResult {
 
     // Reading secrets and sending data in one file is a chain, even when each step looks harmless alone.
     const here = findings.filter((x) => x.file === f.path && !x.downgraded);
-    const reads = here.find((x) => CRED_RULES.has(x.rule));
+    const lines = clean.split("\n");
+    const reads = here.find((x) => CRED_RULES.has(x.rule) && !(x.line !== null && refusalMention(lines[x.line - 1] ?? "")));
     const sends = here.find((x) => SEND_RULES.has(x.rule) || x.rule === "exfil-host");
     if (cls !== "doc" && reads && sends) {
       findings.push({
