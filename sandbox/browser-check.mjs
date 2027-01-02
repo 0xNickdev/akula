@@ -259,9 +259,14 @@ async function focusRing(page, a) {
 
 async function assertOne(page, a, where) {
   let r;
-  if (a.kind === "pixels") r = await pixels(page, a);
-  else if (a.kind === "focus-ring") r = await focusRing(page, a);
-  else r = await evaluate(page, a);
+  // One assertion that throws (a canvas too slow to capture, say) fails on its own; the rest and the screenshot still run.
+  try {
+    if (a.kind === "pixels") r = await pixels(page, a);
+    else if (a.kind === "focus-ring") r = await focusRing(page, a);
+    else r = await evaluate(page, a);
+  } catch (e) {
+    r = { ok: false, message: `${a.selector ?? a.kind}: ${String(e.message).split("\n")[0]}` };
+  }
   if (!r.ok) fail(where, a.kind, r.message);
   return r;
 }
